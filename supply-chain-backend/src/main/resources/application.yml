@@ -1,0 +1,97 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: supply-chain-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  servlet:
+    multipart:
+      # 与 FileUploadInfoServiceImpl 的 20MB 业务上限保持一致
+      max-file-size: 20MB
+      max-request-size: 25MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/supply_chain?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      connection-timeout: 30000
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      # 本地 Redis 默认无密码；此处不要写空默认值，Redisson 会把空串当密码发送 AUTH 而被拒绝
+      database: ${SPRING_DATA_REDIS_DATABASE:0}
+      timeout: 3s
+
+# MyBatis-Plus
+mybatis-plus:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.supplychain.module.*.entity
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+    banner: false
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# Sa-Token
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 86400
+  active-timeout: 1800
+  is-concurrent: true
+  is-share: false
+  token-style: uuid
+  is-log: true
+
+# Knife4j，生产环境通过 prod 配置关闭
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+knife4j:
+  # Knife4j 4.5.0 的增强器与 springdoc 2.8.x 二进制不兼容，关掉增强即可；
+  # /doc.html 与前端静态资源仍由 knife4j-openapi3-ui 提供
+  enable: false
+
+# 日志
+logging:
+  level:
+    com.supplychain: debug
+    com.baomidou.mybatisplus: debug
+
+# 文件服务配置
+file:
+  # 服务地址（用于生成预览和下载URL）
+  server-url: ${FILE_SERVER_URL:http://localhost:8081}
+  # 预览/下载地址签名密钥，生产环境必须通过环境变量 FILE_ACCESS_SECRET 显式配置，缺失或不足 32 字节将拒绝启动
+  access-secret: ${FILE_ACCESS_SECRET:}
+
+# 跨域来源白名单
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173}
+
+# 单店版本：门店数量恒为一家，业务数据统一落到 store-id
+supply-chain:
+  single-store:
+    enabled: true
+    store-id: 1

@@ -1,0 +1,24 @@
+.metadata
+.classpath
+.project
+.module_prj
+.settings/
+.idea/
+.run/
+.svn/
+*.iml
+*.log
+bin/
+out/
+target/
+build/
+logs/
+rebel.xml
+.trae/
+.vscode/
+
+# 本地环境变量，示例文件除外
+.env
+.env.*
+!.env.example
+
