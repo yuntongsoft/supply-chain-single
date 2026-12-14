@@ -16,7 +16,7 @@
 			<!-- 身份切换 -->
 			<view class="type-switch">
 				<view class="type-btn" :class="{ active: loginForm.userType === 'store' }"
-					@tap="switchUserType('store')">内部员工</view>
+					@tap="switchUserType('store')">门店</view>
 				<view class="type-btn" :class="{ active: loginForm.userType === 'supplier' }"
 					@tap="switchUserType('supplier')">供应商</view>
 			</view>
