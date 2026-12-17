@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.util.ProductSummaryUtil;
 import com.supplychain.module.supplier.dto.SupplierBoundProductDTO;
 import com.supplychain.module.supplier.dto.SupplierOrderRecordDTO;
 import com.supplychain.module.supplier.dto.SupplierQuoteRecordDTO;
@@ -350,14 +351,9 @@ public class SupplierManagementServiceImpl implements SupplierManagementService 
 
         List<SupplierOrderRecordDTO> dtoList = result.getRecords().stream().map(order -> {
             List<PurchaseOrderItem> orderItems = itemsByOrderId.getOrDefault(order.getId(), new ArrayList<>());
-            String productSummary = orderItems.stream()
+            String productSummary = ProductSummaryUtil.of(orderItems.stream()
                     .map(PurchaseOrderItem::getProductName)
-                    .distinct()
-                    .limit(3)
-                    .collect(Collectors.joining("、"));
-            if (orderItems.size() > 3) {
-                productSummary += " 等";
-            }
+                    .collect(Collectors.toList()));
             return SupplierOrderRecordDTO.builder()
                     .id(order.getId())
                     .orderNo(order.getOrderNo())

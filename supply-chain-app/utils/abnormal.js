@@ -1,12 +1,12 @@
 /**
- * 采购异常类型统一映射
+ * 采购异常的类型文案与状态分桶
  *
  * 背景：提交页使用后端枚举（QUALITY_ISSUE / QUANTITY_SHORTAGE ...），但
  * - 字典表 abnormal_type 缺少 OVERDUE_PICKING / OVERDUE_SHIPPING 两项；
  * - 历史数据中存在旧枚举（QUALITY / SHORTAGE ...），字典查不到会直接显示原始值。
  * 这里集中提供「字典 → 内置枚举 → 旧值兜底」的翻译，供列表与详情共用。
  */
-import { getDictLabel } from './dict'
+import { getDictItems, getDictLabel } from './dict'
 
 /** 与后端 StatusEnum.AbnormalType 对齐的中文映射 */
 export const ABNORMAL_TYPE_LABELS = {
@@ -55,4 +55,19 @@ export function abnormalBuckets(data) {
     processing: count(stats.processing) + count(stats.escalated),
     resolved: count(stats.resolved) + count(stats.closed)
   }
+}
+
+const STATUS_BUCKETS = ['0', '1', '2']
+
+/**
+ * 异常列表的状态筛选项：候选与统计卡共用三个展示桶，文案取 abnormal_status 字典
+ * @returns {Array<{value: string|null, label: string}>}
+ */
+export function abnormalStatusOptions() {
+  return [
+    { value: null, label: '全部状态' },
+    ...getDictItems('abnormal_status')
+      .filter(item => STATUS_BUCKETS.includes(String(item.itemValue)))
+      .map(item => ({ value: String(item.itemValue), label: item.itemLabel }))
+  ]
 }

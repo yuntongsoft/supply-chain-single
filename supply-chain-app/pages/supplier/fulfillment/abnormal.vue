@@ -112,8 +112,8 @@ import { ref } from 'vue'
 import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import ScIcon from '../../../components/ScIcon.vue'
 import { getSupplierAbnormalList, getSupplierAbnormalStats } from '@/utils/supplier-api.js'
-import { abnormalBuckets } from '../../../utils/abnormal'
-import { getDictItems, getDictLabel } from '../../../utils/dict'
+import { abnormalBuckets, abnormalStatusOptions } from '../../../utils/abnormal'
+import { getDictLabel } from '../../../utils/dict'
 
 const loading = ref(false)
 const loadingMore = ref(false)
@@ -127,16 +127,7 @@ const keyword = ref('')
 const currentStatus = ref(null)
 const statusIndex = ref(0)
 
-// 与统计卡片、后端分桶一致：0 待处理 / 1 处理中（含已升级）/ 2 已解决（含已关闭）
-const statusOptions = [
-  { value: null, label: '全部状态' },
-  ...getDictItems('abnormal_status')
-    .filter(item => ['0', '1', '2'].includes(String(item.itemValue)))
-    .map(item => ({
-      value: String(item.itemValue),
-      label: item.itemLabel
-    }))
-]
+const statusOptions = abnormalStatusOptions()
 
 const stats = ref({
   pending: 0,

@@ -204,6 +204,29 @@ class PurchaseRequestServiceImplTest {
     }
 
     @Test
+    void createRejectsOffShelfProduct() {
+        when(singleStoreSupport.currentStoreId()).thenReturn(1L);
+        Store store = new Store();
+        store.setId(1L);
+        store.setStoreName("中心店");
+        when(storeMapper.selectById(1L)).thenReturn(store);
+        Product product = new Product();
+        product.setId(100L);
+        product.setStatus(StatusEnum.CommontStatus.DISABLED.getValue());
+        when(productMapper.selectBatchIds(List.of(100L))).thenReturn(List.of(product));
+
+        PurchaseRequestCreateVO vo = new PurchaseRequestCreateVO();
+        PurchaseRequestCreateVO.ItemVO itemVO = new PurchaseRequestCreateVO.ItemVO();
+        itemVO.setProductId(100L);
+        itemVO.setQuantity(new BigDecimal("1"));
+        vo.setItems(List.of(itemVO));
+
+        BusinessException error = assertThrows(BusinessException.class, () -> service.create(vo));
+        assertEquals("PRODUCT_DISABLED", error.getErrorCode());
+        verify(purchaseRequestItemMapper, never()).insert(any(PurchaseRequestItem.class));
+    }
+
+    @Test
     void withdrawOnlyMovesPendingRequestAndReturnsSuggestions() {
         when(purchaseRequestMapper.selectById(10L))
                 .thenReturn(pendingRequest(10L, StatusEnum.AuditStatus.PENDING_AUDIT.getValue()));

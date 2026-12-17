@@ -131,10 +131,11 @@ public class ReceivingServiceImpl implements ReceivingService {
             throw new BusinessException("DUPLICATE_RECEIVING", "该采购单已收货，请勿重复操作");
         }
 
-        // 只有供应商已发货之后的状态才允许收货
-        if (!StatusEnum.PurchaseOrderStatus.SHIPPED.getValue().equals(order.getStatus()) &&
-            !StatusEnum.PurchaseOrderStatus.STORE_PENDING_RECEIVE.getValue().equals(order.getStatus())
-        && !StatusEnum.PurchaseOrderStatus.PARTIALLY_ABNORMAL.getValue().equals(order.getStatus())
+        // 只有发货之后的状态才允许收货。部分收货 / 部分异常在单店且一单只收一次的链路里产不出，
+        // 但收货列表与看板仍按这两态统计存量单据，清掉收货记录重收时要放行，不能与读取面分叉
+        if (!StatusEnum.PurchaseOrderStatus.SHIPPED.getValue().equals(order.getStatus())
+                && !StatusEnum.PurchaseOrderStatus.STORE_PENDING_RECEIVE.getValue().equals(order.getStatus())
+                && !StatusEnum.PurchaseOrderStatus.PARTIALLY_ABNORMAL.getValue().equals(order.getStatus())
                 && !StatusEnum.PurchaseOrderStatus.PARTIALLY_RECEIVED.getValue().equals(order.getStatus())) {
             throw new BusinessException("INVALID_STATUS",
                     String.format("采购单状态不允许收货，当前状态: %s", order.getStatus()));

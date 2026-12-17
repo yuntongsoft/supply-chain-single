@@ -132,7 +132,7 @@ public class SysNoticeConfigServiceImpl implements SysNoticeConfigService {
      *
      * @param id 配置ID
      * @param channel 渠道标识：sms 短信、sys 站内信、email 邮件
-     * @param enabled 目标开关值：0 关闭、1 开启
+     * @param enabled 目标开关值：0 开启、1 关闭，与 CommontStatus 同口径
      */
     @Override
     public void toggleChannel(Long id, String channel, String enabled) {

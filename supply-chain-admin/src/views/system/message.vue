@@ -1,6 +1,6 @@
 <template>
   <div class="notice-config-page">
-    <PageHeader title="消息通知配置" description="配置业务流程中各类通知的触发规则与推送渠道：站内信已接通，短信与邮件渠道尚未接入网关" />
+    <PageHeader title="消息通知配置" description="配置业务流程中各类通知的触发规则；当前只有站内信渠道会实际推送" />
 
     <ContentCard>
       <FilterBar>
@@ -32,17 +32,6 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="短信通知" width="110" align="center">
-          <template #default="{ row }">
-            <el-switch
-              v-model="row.smsEnabled"
-              active-value="0"
-              inactive-value="1"
-              :disabled="!userStore.hasPermission('system:message:edit')"
-              @change="handleToggleChannel(row, 'sms', row.smsEnabled)"
-            />
-          </template>
-        </el-table-column>
         <el-table-column label="系统站内信" width="120" align="center">
           <template #default="{ row }">
             <el-switch
@@ -50,18 +39,7 @@
               active-value="0"
               inactive-value="1"
               :disabled="!userStore.hasPermission('system:message:edit')"
-              @change="handleToggleChannel(row, 'sys', row.sysEnabled)"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column label="邮件推送" width="110" align="center">
-          <template #default="{ row }">
-            <el-switch
-              v-model="row.emailEnabled"
-              active-value="0"
-              inactive-value="1"
-              :disabled="!userStore.hasPermission('system:message:edit')"
-              @change="handleToggleChannel(row, 'email', row.emailEnabled)"
+              @change="handleToggleChannel(row, row.sysEnabled)"
             />
           </template>
         </el-table-column>
@@ -114,9 +92,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="通知渠道">
-          <el-checkbox v-model="formData.smsEnabled" true-value="0" false-value="1">短信通知</el-checkbox>
           <el-checkbox v-model="formData.sysEnabled" true-value="0" false-value="1">系统站内信</el-checkbox>
-          <el-checkbox v-model="formData.emailEnabled" true-value="0" false-value="1">邮件推送</el-checkbox>
         </el-form-item>
         <el-form-item label="触发规则">
           <el-input v-model="formData.triggerRule" placeholder="如：门店提交要货单后通知审核人" />
@@ -139,10 +115,7 @@
 </template>
 
 <script setup lang="ts">
-/**
- * 消息通知配置页：通知项的新增/编辑/删除，及短信/站内信/邮件渠道的开关切换。
- * 数据来源：systemApi.getNoticeConfigList / saveNoticeConfig / updateNoticeConfig / deleteNoticeConfig / toggleNoticeChannel。
- */
+/** 短信与邮件在 `sys_notice_config` 里有列但没有网关，页面只呈现会真正生效的站内信开关 */
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, FormInstance, FormRules } from 'element-plus'
 import { systemApi } from '@/api'
@@ -171,9 +144,7 @@ interface SysNoticeConfig {
   noticeName: string
   noticeCode: string
   noticeType: string
-  smsEnabled: string
   sysEnabled: string
-  emailEnabled:string
   triggerRule: string
   remark: string
   status: string
@@ -205,19 +176,14 @@ const filter = reactive({
   keyword: ''
 })
 
-/**
- * 渠道默认值，与 `sys_notice_config` 的列默认值和后端 save() 的兜底同一套口径：
- * 站内信默认开启，短信与邮件尚未接网关，默认开着等于给管理员一个不生效的开关
- */
-const CHANNEL_DEFAULTS = { smsEnabled: '1', sysEnabled: '0', emailEnabled: '1' }
+/** '0' 为开启，与 `sys_notice_config` 列默认值及后端 save() 的兜底同一口径 */
+const SYS_ENABLED_DEFAULT = '0'
 
 const initFormData = (): SysNoticeConfig => ({
   noticeName: '',
   noticeCode: '',
   noticeType: 'business',
-  smsEnabled: CHANNEL_DEFAULTS.smsEnabled,
-  sysEnabled: CHANNEL_DEFAULTS.sysEnabled,
-  emailEnabled: CHANNEL_DEFAULTS.emailEnabled,
+  sysEnabled: SYS_ENABLED_DEFAULT,
   triggerRule: '',
   remark: '',
   status: "0"
@@ -294,9 +260,7 @@ const showDialog = (row?: SysNoticeConfig) => {
       noticeName: row.noticeName,
       noticeCode: row.noticeCode,
       noticeType: row.noticeType || 'business',
-      smsEnabled: row.smsEnabled ?? CHANNEL_DEFAULTS.smsEnabled,
-      sysEnabled: row.sysEnabled ?? CHANNEL_DEFAULTS.sysEnabled,
-      emailEnabled: row.emailEnabled ?? CHANNEL_DEFAULTS.emailEnabled,
+      sysEnabled: row.sysEnabled ?? SYS_ENABLED_DEFAULT,
       triggerRule: row.triggerRule || '',
       remark: row.remark || '',
       status: row.status ?? "0"
@@ -320,9 +284,7 @@ const handleSubmit = async () => {
           id: formData.id!,
           noticeName: formData.noticeName,
           noticeType: formData.noticeType,
-          smsEnabled: formData.smsEnabled,
           sysEnabled: formData.sysEnabled,
-          emailEnabled: formData.emailEnabled,
           triggerRule: formData.triggerRule,
           remark: formData.remark,
           status: formData.status
@@ -333,9 +295,7 @@ const handleSubmit = async () => {
           noticeName: formData.noticeName,
           noticeCode: formData.noticeCode,
           noticeType: formData.noticeType,
-          smsEnabled: formData.smsEnabled,
           sysEnabled: formData.sysEnabled,
-          emailEnabled: formData.emailEnabled,
           triggerRule: formData.triggerRule,
           remark: formData.remark,
           status: formData.status
@@ -352,13 +312,12 @@ const handleSubmit = async () => {
   })
 }
 
-/** 切换通知渠道开关（'0' 开启 / '1' 关闭），失败时刷新还原 */
-const handleToggleChannel = async (row: SysNoticeConfig, channel: string, enabled: string) => {
+/** 切换站内信开关（'0' 开启 / '1' 关闭），失败时刷新还原 */
+const handleToggleChannel = async (row: SysNoticeConfig, enabled: string) => {
   try {
-    await systemApi.toggleNoticeChannel(row.id!, channel, enabled)
-    const channelLabel = channel === 'sms' ? '短信' : channel === 'sys' ? '系统站内信' : '邮件'
-    ElMessage.success(`【${row.noticeName}】的${channelLabel}通知已${enabled === '0' ? '开启' : '关闭'}`)
-  } catch (error) {
+    await systemApi.toggleNoticeChannel(row.id!, 'sys', enabled)
+    ElMessage.success(`【${row.noticeName}】的站内信通知已${enabled === '0' ? '开启' : '关闭'}`)
+  } catch {
     fetchData()
   }
 }

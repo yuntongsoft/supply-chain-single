@@ -13,6 +13,7 @@ import com.supplychain.common.util.CostVisibilityUtil;
 import com.supplychain.common.util.DecimalScale;
 import com.supplychain.common.util.DistributedLock;
 import com.supplychain.common.util.LoginUserUtil;
+import com.supplychain.common.util.ProductSummaryUtil;
 import com.supplychain.module.inquiry.entity.InquiryOrder;
 import com.supplychain.module.inquiry.entity.InquiryOrderItem;
 import com.supplychain.module.inquiry.entity.Quote;
@@ -243,6 +244,10 @@ public class PurchaseRequestServiceImpl implements PurchaseRequestService {
             if (product == null) {
                 throw new BusinessException("PRODUCT_NOT_FOUND", "商品不存在，请重新选择");
             }
+            // 下架商品不再收新需求：补货建议与询价候选都已按状态过滤，建单是最后一道闸
+            if (StatusEnum.CommontStatus.DISABLED.getValue().equals(product.getStatus())) {
+                throw new BusinessException("PRODUCT_DISABLED", "商品已下架，请重新选择");
+            }
             item.setProductName(product.getProductName());
             item.setProductCode(product.getProductCode());
             item.setSpecification(product.getSpecification());
@@ -363,9 +368,9 @@ public class PurchaseRequestServiceImpl implements PurchaseRequestService {
             return itemDTO;
         }).collect(Collectors.toList()));
         dto.setItemCount(items.size());
-        // 摘要格式与收货、采购列表一致：首个商品名 + 合计项数
-        dto.setProductSummary(items.isEmpty() ? "" :
-                items.get(0).getProductName() + " 等" + items.size() + "项");
+        dto.setProductSummary(ProductSummaryUtil.of(items.stream()
+                .map(PurchaseRequestItem::getProductName)
+                .collect(Collectors.toList())));
     }
 
     /**

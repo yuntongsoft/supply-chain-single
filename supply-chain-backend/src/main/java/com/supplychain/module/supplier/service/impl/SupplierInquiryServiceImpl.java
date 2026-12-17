@@ -8,6 +8,7 @@ import com.supplychain.common.enums.NotifyTypeEnum;
 import com.supplychain.common.enums.ReceiverTypeEnum;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.exception.BusinessException;
+import com.supplychain.common.util.ProductSummaryUtil;
 import com.supplychain.module.inquiry.dto.SupplierInquiryDTO;
 import com.supplychain.module.inquiry.entity.InquiryOrder;
 import com.supplychain.module.inquiry.entity.InquiryOrderItem;
@@ -291,13 +292,9 @@ public class SupplierInquiryServiceImpl implements SupplierInquiryService {
                 .map(QuoteItem::getQuantity)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
-        // 商品摘要
-        if (!items.isEmpty()) {
-            dto.setProductSummary(items.get(0).getProductName());
-            if (items.size() > 1) {
-                dto.setProductSummary(dto.getProductSummary() + " 等" + items.size() + "项");
-            }
-        }
+        dto.setProductSummary(ProductSummaryUtil.of(items.stream()
+                .map(QuoteItem::getProductName)
+                .collect(Collectors.toList())));
         if (quote != null) {
             dto.setQuotedPrice(quote.getTotalAmount());
             dto.setQuoteStatus(quote.getStatus());

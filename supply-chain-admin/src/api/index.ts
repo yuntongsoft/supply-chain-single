@@ -802,10 +802,10 @@ export const systemApi = {
   getNoticeConfigList(params?: { noticeType?: string; keyword?: string } & PageParam) {
     return request.get('/system/notice-config/list', { params })
   },
-  saveNoticeConfig(data: { noticeName: string; noticeCode: string; noticeType?: string; smsEnabled?: string; sysEnabled?: string; emailEnabled?: string; triggerRule?: string; remark?: string; status?: string }) {
+  saveNoticeConfig(data: { noticeName: string; noticeCode: string; noticeType?: string; sysEnabled?: string; triggerRule?: string; remark?: string; status?: string }) {
     return request.post('/system/notice-config/save', data)
   },
-  updateNoticeConfig(data: { id: number; noticeName?: string; noticeCode?: string; noticeType?: string; smsEnabled?: string; sysEnabled?: string; emailEnabled?: string; triggerRule?: string; remark?: string; status?: string }) {
+  updateNoticeConfig(data: { id: number; noticeName?: string; noticeCode?: string; noticeType?: string; sysEnabled?: string; triggerRule?: string; remark?: string; status?: string }) {
     return request.put('/system/notice-config/update', data)
   },
   deleteNoticeConfig(id: number) {

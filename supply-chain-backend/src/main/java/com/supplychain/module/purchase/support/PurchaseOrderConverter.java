@@ -3,6 +3,7 @@ package com.supplychain.module.purchase.support;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.util.CostVisibilityUtil;
+import com.supplychain.common.util.ProductSummaryUtil;
 import com.supplychain.module.purchase.dto.PurchaseOrderAdminDTO;
 import com.supplychain.module.purchase.dto.PurchaseOrderItemAdminDTO;
 import com.supplychain.module.purchase.entity.PurchaseOrder;
@@ -87,19 +88,12 @@ public class PurchaseOrderConverter {
     }
 
     /**
-     * 摘要取前三件商品名，超过三件时补「等」
+     * 摘要口径见 ProductSummaryUtil，这里只把明细取成商品名
      */
     private String summarize(List<PurchaseOrderItem> items) {
-        if (items.isEmpty()) {
-            return "";
-        }
-        String summary = items.stream()
+        return ProductSummaryUtil.of(items.stream()
                 .map(PurchaseOrderItem::getProductName)
-                .filter(name -> name != null && !name.isEmpty())
-                .distinct()
-                .limit(3)
-                .collect(Collectors.joining("、"));
-        return items.size() > 3 ? summary + " 等" : summary;
+                .collect(Collectors.toList()));
     }
 
     /**

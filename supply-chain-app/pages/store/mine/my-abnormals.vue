@@ -94,8 +94,8 @@
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getStoreAbnormalList, getStoreAbnormalStats } from '@/utils/store-api.js'
-import { getDictItems, getDictLabel } from '../../../utils/dict'
-import { abnormalBuckets, getAbnormalTypeLabel } from '../../../utils/abnormal'
+import { getDictLabel } from '../../../utils/dict'
+import { abnormalBuckets, abnormalStatusOptions, getAbnormalTypeLabel } from '../../../utils/abnormal'
 
 const loading = ref(false)
 const loadingMore = ref(false)
@@ -108,16 +108,7 @@ let listSeq = 0
 const currentStatus = ref(null)
 const statusIndex = ref(0)
 
-// 与统计卡片、后端分桶一致：0 待处理 / 1 处理中（含已升级）/ 2 已解决（含已关闭）
-const statusOptions = [
-  { value: null, label: '全部状态' },
-  ...getDictItems('abnormal_status')
-    .filter(item => ['0', '1', '2'].includes(String(item.itemValue)))
-    .map(item => ({
-      value: String(item.itemValue),
-      label: item.itemLabel
-    }))
-]
+const statusOptions = abnormalStatusOptions()
 
 const stats = ref({
   pending: 0,
