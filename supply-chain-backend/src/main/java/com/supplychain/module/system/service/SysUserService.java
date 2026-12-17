@@ -53,8 +53,10 @@ public interface SysUserService {
 
     /**
      * 登录
+     *
+     * @param client 登录客户端，web-管理后台、miniapp-小程序
      */
-    AdminLoginDTO login(String username, String password);
+    AdminLoginDTO login(String username, String password, String client);
 
     /**
      * 获取当前用户信息

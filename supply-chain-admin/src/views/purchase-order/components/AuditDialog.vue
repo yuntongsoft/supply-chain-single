@@ -14,7 +14,7 @@
     <el-descriptions :column="2" border size="small" class="summary-block">
       <el-descriptions-item label="采购单号">{{ detail?.orderNo || '-' }}</el-descriptions-item>
       <el-descriptions-item label="供应商">{{ detail?.supplierName || '-' }}</el-descriptions-item>
-      <el-descriptions-item label="总金额">{{ formatMoney(detail?.totalAmount) }}</el-descriptions-item>
+      <el-descriptions-item v-if="canViewCost" label="总金额">{{ formatMoney(detail?.totalAmount) }}</el-descriptions-item>
       <el-descriptions-item label="制单人">{{ detail?.operatorName || '-' }}</el-descriptions-item>
       <el-descriptions-item label="创建时间">{{ formatDateTimeMinute(detail?.createTime) || '-' }}</el-descriptions-item>
       <el-descriptions-item label="期望到货">{{ formatDateTimeMinute(detail?.deliveryTime) || '-' }}</el-descriptions-item>
@@ -32,11 +32,11 @@
       <el-table-column label="数量" width="90" align="right">
         <template #default="{ row }">{{ formatQty(row.quantity) }}</template>
       </el-table-column>
-      <el-table-column label="单价(元)" width="100" align="right">
+      <el-table-column v-if="canViewCost" label="单价(元)" width="100" align="right">
         <template #default="{ row }">{{ formatUnitPrice(row.unitPrice) }}</template>
       </el-table-column>
-      <el-table-column label="小计(元)" width="110" align="right">
-        <template #default="{ row }">{{ formatMoney((row.unitPrice || 0) * (row.quantity || 0)) }}</template>
+      <el-table-column v-if="canViewCost" label="小计(元)" width="110" align="right">
+        <template #default="{ row }">{{ formatMoney(row.subtotal) }}</template>
       </el-table-column>
     </el-table>
 
@@ -69,6 +69,7 @@ import { purchaseOrderApi } from '@/api'
 import { useDict } from '@/utils/dict'
 import { formatDateTimeMinute } from '@/utils/date'
 import { formatMoney, formatQty, formatUnitPrice } from '@/utils/format'
+import { useCostView } from '@/utils/useCostView'
 import type { PurchaseOrder } from '../types'
 
 const props = defineProps<{
@@ -83,6 +84,7 @@ const emit = defineEmits<{
 }>()
 
 const { getDictLabel } = useDict()
+const { canViewCost } = useCostView()
 
 const loading = ref(false)
 const submitting = ref(false)

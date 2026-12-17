@@ -1,6 +1,7 @@
 package com.supplychain.module.dashboard.service.impl;
 
 import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.util.CostVisibilityUtil;
 import com.supplychain.module.dashboard.dto.DashboardCategoryItemDTO;
 import com.supplychain.module.dashboard.dto.DashboardDTO;
 import com.supplychain.module.dashboard.dto.DashboardPendingItemDTO;
@@ -118,11 +119,13 @@ public class DashboardServiceImpl implements DashboardService {
     public DashboardDTO getStatistics(LocalDate startDate, LocalDate endDate) {
         Window window = normalizeWindow(startDate, endDate);
         List<String> degradedModules = new ArrayList<>();
+        // 卡片的值是格式化好的字符串，没有可抹除的成本字段，缺 wmsCost:view 就整卡不出、聚合也不跑
+        boolean costVisible = CostVisibilityUtil.costVisible();
 
         List<DashboardStatCardDTO> cards = new ArrayList<>();
         cards.addAll(buildPurchaseCards(degradedModules));
-        cards.addAll(buildWarehouseCards(degradedModules));
-        cards.addAll(buildSalesCards(window, degradedModules));
+        cards.addAll(buildWarehouseCards(costVisible, degradedModules));
+        cards.addAll(buildSalesCards(window, costVisible, degradedModules));
 
         DashboardDTO dto = DashboardDTO.builder()
                 .cards(cards)
@@ -198,10 +201,9 @@ public class DashboardServiceImpl implements DashboardService {
     /**
      * 仓储与库存卡片：出库、盘点与补货建议一次 UNION 取回，库存金额单独一条聚合
      */
-    private List<DashboardStatCardDTO> buildWarehouseCards(List<String> degradedModules) {
+    private List<DashboardStatCardDTO> buildWarehouseCards(boolean costVisible, List<String> degradedModules) {
         Map<String, Long> backlog = loadModule("warehouse_backlog", degradedModules,
                 () -> toBacklogMap(dashboardMapper.countWarehouseBacklog()));
-        BigDecimal stockAmount = loadModule("stock_amount", degradedModules, dashboardMapper::sumInventoryAmount);
 
         List<DashboardStatCardDTO> cards = new ArrayList<>();
         cards.add(countCard(GROUP_WMS, "wms_outbound", "待审核出库单", countOf(backlog, "wms_outbound"), COLOR_PENDING,
@@ -210,15 +212,19 @@ public class DashboardServiceImpl implements DashboardService {
                 "差异审核后才落账", "/wms/stocktake?status=" + StatusEnum.WmsStocktakeStatus.PENDING_AUDIT.getValue()));
         cards.add(countCard(GROUP_WMS, "replenishment", "待处理补货建议", countOf(backlog, "replenishment"), COLOR_PENDING,
                 "门店采纳后才变成要货单", "/replenishment?status=1"));
-        cards.add(moneyCard(GROUP_WMS, "stock_amount", "库存金额", stockAmount, COLOR_STOCK,
-                "在库数量 × 移动加权成本", "/wms/inventory"));
+        if (costVisible) {
+            BigDecimal stockAmount = loadModule("stock_amount", degradedModules, dashboardMapper::sumInventoryAmount);
+            cards.add(moneyCard(GROUP_WMS, "stock_amount", "库存金额", stockAmount, COLOR_STOCK,
+                    "在库数量 × 移动加权成本", "/wms/inventory"));
+        }
         return cards;
     }
 
     /**
-     * 销售与毛利卡片：直接复用毛利报表服务，首页与报表页出现两个口径就成了对不上账
+     * 销售与毛利卡片：直接复用毛利报表服务，首页与报表页出现两个口径就成了对不上账。
+     * 销售额三张是营收口径，成本与毛利三张要 `wmsCost:view`，所以取数照跑、只是少出卡片
      */
-    private List<DashboardStatCardDTO> buildSalesCards(Window window, List<String> degradedModules) {
+    private List<DashboardStatCardDTO> buildSalesCards(Window window, boolean costVisible, List<String> degradedModules) {
         SaleMarginReportDTO margin = loadModule("margin", degradedModules, () -> {
             SaleMarginQueryVO query = new SaleMarginQueryVO();
             query.setStartTime(window.startDateTime());
@@ -228,8 +234,6 @@ public class DashboardServiceImpl implements DashboardService {
 
         String route = "/sales/report?startTime=" + window.startDateTime().format(SECOND_FORMATTER)
                 + "&endTime=" + window.endDateTime().format(SECOND_FORMATTER);
-        BigDecimal profit = margin == null ? null : margin.getGrossProfit();
-        String profitColor = profit != null && profit.signum() < 0 ? COLOR_ABNORMAL : COLOR_PROFIT;
 
         List<DashboardStatCardDTO> cards = new ArrayList<>();
         cards.add(moneyCard(GROUP_SALES, "sales_amount", "期间销售额",
@@ -238,15 +242,20 @@ public class DashboardServiceImpl implements DashboardService {
                 margin == null ? null : margin.getRefundAmount(), COLOR_PENDING, "退货单折后金额", route));
         cards.add(moneyCard(GROUP_SALES, "net_sales", "净销售额",
                 margin == null ? null : margin.getNetSalesAmount(), COLOR_NET_SALES, "销售额减退款", route));
-        cards.add(moneyCard(GROUP_SALES, "net_cost", "净销售成本",
-                margin == null ? null : margin.getNetCostAmount(), COLOR_COST, "出库时点成本快照", route));
-        cards.add(moneyCard(GROUP_SALES, "gross_profit", "毛利", profit, profitColor, "净销售额减净销售成本", route));
-        // 净销售额不大于 0 时比率按定义就没有值，这块空白不是取数失败，脚注要说清是哪一种
-        String rateFooter = margin != null && margin.getGrossRate() == null
-                ? "期间净销售额不大于 0，算不出比例"
-                : "毛利占净销售额比例";
-        cards.add(rateCard(GROUP_SALES, "gross_rate", "毛利率",
-                margin == null ? null : margin.getGrossRate(), profitColor, rateFooter, route));
+        if (costVisible) {
+            BigDecimal profit = margin == null ? null : margin.getGrossProfit();
+            String profitColor = profit != null && profit.signum() < 0 ? COLOR_ABNORMAL : COLOR_PROFIT;
+            cards.add(moneyCard(GROUP_SALES, "net_cost", "净销售成本",
+                    margin == null ? null : margin.getNetCostAmount(), COLOR_COST, "出库时点成本快照", route));
+            cards.add(moneyCard(GROUP_SALES, "gross_profit", "毛利", profit, profitColor,
+                    "净销售额减净销售成本", route));
+            // 净销售额不大于 0 时比率按定义就没有值，这块空白不是取数失败，脚注要说清是哪一种
+            String rateFooter = margin != null && margin.getGrossRate() == null
+                    ? "期间净销售额不大于 0，算不出比例"
+                    : "毛利占净销售额比例";
+            cards.add(rateCard(GROUP_SALES, "gross_rate", "毛利率",
+                    margin == null ? null : margin.getGrossRate(), profitColor, rateFooter, route));
+        }
         return cards;
     }
 

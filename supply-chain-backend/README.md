@@ -32,7 +32,7 @@ src/main/java/com/supplychain/
     └── wms/       # 门店仓、出入库、盘点、库存、成本、临期预警
 ```
 
-模块内按 `controller/admin|store|supplier` → `service` → `mapper` 分层，复杂 SQL 在 `src/main/resources/mapper/`，迁移脚本在 `sql/`。
+模块内按 `controller/admin|supplier` → `service` → `mapper` 分层，复杂 SQL 在 `src/main/resources/mapper/`，迁移脚本在 `sql/`。
 
 ## 测试
 

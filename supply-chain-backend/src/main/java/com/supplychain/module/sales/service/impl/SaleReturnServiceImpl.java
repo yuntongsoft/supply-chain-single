@@ -22,9 +22,11 @@ import com.supplychain.module.sales.mapper.SaleReturnItemMapper;
 import com.supplychain.module.sales.mapper.SaleReturnOrderMapper;
 import com.supplychain.module.sales.service.SaleReturnService;
 import com.supplychain.module.sales.support.SaleConstants;
+import com.supplychain.module.sales.support.SaleCostViewSupport;
 import com.supplychain.module.sales.support.SalesSupport;
 import com.supplychain.module.sales.vo.SaleReturnQueryVO;
 import com.supplychain.module.sales.vo.SaleReturnSaveVO;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import com.supplychain.module.wms.support.StoreWarehouseSupport;
 import com.supplychain.module.wms.support.WmsStoreNameSupport;
 import lombok.RequiredArgsConstructor;
@@ -63,12 +65,13 @@ public class SaleReturnServiceImpl implements SaleReturnService {
     private final StoreWarehouseSupport storeWarehouseSupport;
     private final WmsStoreNameSupport storeNameSupport;
     private final SalesSupport salesSupport;
+    private final SingleStoreSupport singleStoreSupport;
 
     @Override
     public PageResult<SaleReturnDTO> pageReturns(PageParam param, SaleReturnQueryVO query) {
         Page<SaleReturnOrder> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<SaleReturnOrder> wrapper = new LambdaQueryWrapper<SaleReturnOrder>()
-                .eq(query.getStoreId() != null, SaleReturnOrder::getStoreId, query.getStoreId())
+                .eq(SaleReturnOrder::getStoreId, singleStoreSupport.currentStoreId())
                 .eq(hasText(query.getStatus()), SaleReturnOrder::getStatus, query.getStatus())
                 .ge(query.getStartTime() != null, SaleReturnOrder::getReturnTime, query.getStartTime())
                 .le(query.getEndTime() != null, SaleReturnOrder::getReturnTime, query.getEndTime())
@@ -100,14 +103,12 @@ public class SaleReturnServiceImpl implements SaleReturnService {
     }
 
     @Override
-    public SaleReturnDTO detail(Long id, Long storeId) {
+    public SaleReturnDTO detail(Long id) {
         SaleReturnOrder order = saleReturnOrderMapper.selectById(id);
         if (order == null) {
             throw new BusinessException("SALE_RETURN_NOT_FOUND", "销售退货单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权查看该退货单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         List<SaleReturnItem> items = saleReturnItemMapper.selectList(new LambdaQueryWrapper<SaleReturnItem>()
                 .eq(SaleReturnItem::getReturnOrderId, id)
                 .orderByAsc(SaleReturnItem::getId));
@@ -118,7 +119,7 @@ public class SaleReturnServiceImpl implements SaleReturnService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(SaleReturnSaveVO saveVO, Long storeId) {
+    public Long create(SaleReturnSaveVO saveVO) {
         if (saveVO == null || saveVO.getSaleOrderId() == null) {
             throw new BusinessException("PARAM_INVALID", "请选择原销售单");
         }
@@ -130,12 +131,7 @@ public class SaleReturnServiceImpl implements SaleReturnService {
         if (saleOrder == null) {
             throw new BusinessException("SALE_NOT_FOUND", "原销售单不存在");
         }
-        if (storeId != null && !storeId.equals(saleOrder.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权操作该销售单");
-        }
-        if (saveVO.getStoreId() != null && !saveVO.getStoreId().equals(saleOrder.getStoreId())) {
-            throw new BusinessException("PARAM_INVALID", "退货门店与原销售单不一致");
-        }
+        singleStoreSupport.requireStoreId(saleOrder.getStoreId());
         if (!SaleConstants.STATUS_EFFECTIVE.equals(saleOrder.getStatus())) {
             throw new BusinessException("INVALID_STATUS", "已作废的销售单不能退货");
         }
@@ -233,14 +229,12 @@ public class SaleReturnServiceImpl implements SaleReturnService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void cancel(Long id, Long storeId) {
+    public void cancel(Long id) {
         SaleReturnOrder order = saleReturnOrderMapper.selectByIdForUpdate(id);
         if (order == null) {
             throw new BusinessException("SALE_RETURN_NOT_FOUND", "销售退货单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权操作该退货单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         if (!SaleConstants.STATUS_EFFECTIVE.equals(order.getStatus())) {
             throw new BusinessException("INVALID_STATUS", "只有生效的退货单可以作废，请刷新后查看");
         }
@@ -362,6 +356,7 @@ public class SaleReturnServiceImpl implements SaleReturnService {
         dto.setVoidReason(order.getVoidReason());
         dto.setRemark(order.getRemark());
         dto.setItems(items.stream().map(this::toItemDTO).collect(Collectors.toList()));
+        SaleCostViewSupport.maskReturn(dto);
         return dto;
     }
 

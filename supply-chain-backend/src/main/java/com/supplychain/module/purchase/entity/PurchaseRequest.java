@@ -6,9 +6,7 @@ import com.supplychain.common.entity.BaseEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 要货单实体类
@@ -76,40 +74,4 @@ public class PurchaseRequest extends BaseEntity {
      */
     @TableField("aggregated")
     private String aggregated;
-
-    /**
-     * 要货单明细列表（非数据库字段）
-     */
-    @TableField(exist = false)
-    private List<PurchaseRequestItem> items;
-
-    /**
-     * 商品项数（非数据库字段）
-     */
-    @TableField(exist = false)
-    private Integer itemCount;
-
-    /**
-     * 商品汇总描述（非数据库字段）
-     */
-    @TableField(exist = false)
-    private String goodsSummary;
-
-    /**
-     * 状态标签（非数据库字段）
-     */
-    @TableField(exist = false)
-    private String statusLabel;
-
-    /**
-     * 涉及供应商数量（非数据库字段）
-     */
-    @TableField(exist = false)
-    private Integer supplierCount;
-
-    /**
-     * 预估总价（非数据库字段）
-     */
-    @TableField(exist = false)
-    private BigDecimal estimatedTotalPrice;
 }

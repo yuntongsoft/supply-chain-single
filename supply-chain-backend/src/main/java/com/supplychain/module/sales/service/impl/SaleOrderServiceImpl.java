@@ -22,6 +22,7 @@ import com.supplychain.module.sales.mapper.SaleReturnItemMapper;
 import com.supplychain.module.sales.mapper.SaleReturnOrderMapper;
 import com.supplychain.module.sales.service.SaleOrderService;
 import com.supplychain.module.sales.support.SaleConstants;
+import com.supplychain.module.sales.support.SaleCostViewSupport;
 import com.supplychain.module.sales.support.SalesImportSupport;
 import com.supplychain.module.sales.support.SalesSupport;
 import com.supplychain.module.sales.vo.SaleImportMappingVO;
@@ -70,7 +71,7 @@ import java.util.stream.Collectors;
 
 /**
  * 销售单 Service 实现
- * 销售是已发生的交易：登记即出库，不再走总部审核；成本在出库时点快照到明细，供毛利报表直接汇总
+ * 销售是已发生的交易：登记即出库，不再走后台审核；成本在出库时点快照到明细，供毛利报表直接汇总
  *
  * @author supply-chain
  * @since 2026-11-29
@@ -113,7 +114,7 @@ public class SaleOrderServiceImpl implements SaleOrderService {
     public PageResult<SaleOrderDTO> pageSales(PageParam param, SaleOrderQueryVO query) {
         Page<SaleOrder> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<SaleOrder> wrapper = new LambdaQueryWrapper<SaleOrder>()
-                .eq(query.getStoreId() != null, SaleOrder::getStoreId, query.getStoreId())
+                .eq(SaleOrder::getStoreId, singleStoreSupport.currentStoreId())
                 .eq(hasText(query.getStatus()), SaleOrder::getStatus, query.getStatus())
                 .eq(hasText(query.getSourceType()), SaleOrder::getSourceType, query.getSourceType())
                 .ge(query.getStartTime() != null, SaleOrder::getSaleTime, query.getStartTime())
@@ -136,14 +137,12 @@ public class SaleOrderServiceImpl implements SaleOrderService {
     }
 
     @Override
-    public SaleOrderDTO detail(Long id, Long storeId) {
+    public SaleOrderDTO detail(Long id) {
         SaleOrder order = saleOrderMapper.selectById(id);
         if (order == null) {
             throw new BusinessException("SALE_NOT_FOUND", "销售单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权查看该销售单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         List<SaleOrderItem> items = saleOrderItemMapper.selectList(new LambdaQueryWrapper<SaleOrderItem>()
                 .eq(SaleOrderItem::getOrderId, id)
                 .orderByAsc(SaleOrderItem::getId));
@@ -155,21 +154,18 @@ public class SaleOrderServiceImpl implements SaleOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(SaleOrderSaveVO saveVO, Long storeId) {
-        String sourceType = storeId != null ? SaleConstants.SOURCE_STORE : SaleConstants.SOURCE_MANUAL;
-        return persist(saveVO, storeId, sourceType, "").getId();
+    public Long create(SaleOrderSaveVO saveVO) {
+        return persist(saveVO, null, channelFromSession(), "").getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void cancel(Long id, Long storeId) {
+    public void cancel(Long id) {
         SaleOrder order = saleOrderMapper.selectByIdForUpdate(id);
         if (order == null) {
             throw new BusinessException("SALE_NOT_FOUND", "销售单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权操作该销售单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         if (!SaleConstants.STATUS_EFFECTIVE.equals(order.getStatus())) {
             throw new BusinessException("INVALID_STATUS", "只有生效的销售单可以作废，请刷新后查看");
         }
@@ -502,12 +498,11 @@ public class SaleOrderServiceImpl implements SaleOrderService {
                 continue;
             }
             SaleOrderSaveVO saveVO = new SaleOrderSaveVO();
-            saveVO.setStoreId(group.storeId);
             saveVO.setSaleTime(group.saleTime);
             saveVO.setDiscountAmount(group.docDiscount);
             saveVO.setRemark(group.remark);
             saveVO.setItems(group.items);
-            created.add(persist(saveVO, null, SaleConstants.SOURCE_IMPORT, group.externalNo));
+            created.add(persist(saveVO, group.storeId, SaleConstants.SOURCE_IMPORT, group.externalNo));
             importedRows += group.items.size();
         }
         result.setSuccess(true);
@@ -594,7 +589,7 @@ public class SaleOrderServiceImpl implements SaleOrderService {
         if (saveVO == null || saveVO.getItems() == null || saveVO.getItems().isEmpty()) {
             throw new BusinessException("PARAM_INVALID", "销售明细不能为空");
         }
-        Long targetStoreId = singleStoreSupport.coerceStoreId(storeId != null ? storeId : saveVO.getStoreId());
+        Long targetStoreId = singleStoreSupport.coerceStoreId(storeId);
         if (targetStoreId == null) {
             throw new BusinessException("PARAM_INVALID", "请选择销售门店");
         }
@@ -782,6 +777,14 @@ public class SaleOrderServiceImpl implements SaleOrderService {
     }
 
     /**
+     * 录入渠道取会话来源：两端共用同一个接口面之后，入参里的渠道由调用方自说自话，
+     * 门店登记会被写成后台补录，报表的来源分布就不可信了
+     */
+    private String channelFromSession() {
+        return LoginUserUtil.fromStoreApp() ? SaleConstants.SOURCE_STORE : SaleConstants.SOURCE_MANUAL;
+    }
+
+    /**
      * 作废窗口：销售业务时间在当日或次日，跨期只能走销售退货
      */
     private void requireWithinVoidWindow(LocalDateTime businessTime) {
@@ -929,6 +932,7 @@ public class SaleOrderServiceImpl implements SaleOrderService {
         dto.setVoidReason(order.getVoidReason());
         dto.setRemark(order.getRemark());
         dto.setItems(items.stream().map(item -> toItemDTO(item, returnedMap)).collect(Collectors.toList()));
+        SaleCostViewSupport.maskOrder(dto);
         return dto;
     }
 

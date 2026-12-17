@@ -28,8 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 管理后台 - 销售单 Controller
- * 管理员在此查看销售单、代登记补录、导入外部销售数据并作废错单
+ * 销售单 Controller
+ * 管理后台与门店小程序共用这一组接口：查看、登记（门店登记或后台补录）、导入外部销售数据、作废错单
  *
  * @author supply-chain
  * @since 2026-11-29
@@ -53,15 +53,15 @@ public class SaleOrderAdminController {
     @GetMapping("/{id}")
     @Operation(summary = "销售单详情")
     public Result<SaleOrderDTO> detail(@PathVariable Long id) {
-        return Result.success(saleOrderService.detail(id, null));
+        return Result.success(saleOrderService.detail(id));
     }
 
     @PostMapping("/create")
     @SaCheckPermission("saleOrder:create")
-    @Operation(summary = "后台代登记销售单，提交即出库")
-    @OperationLog(module = "销售单", operationType = "新增", description = "后台代登记销售单")
+    @Operation(summary = "登记销售单，提交即出库；录入渠道按会话来源记录门店登记或后台补录")
+    @OperationLog(module = "销售单", operationType = "新增", description = "登记销售单")
     public Result<Long> create(@RequestBody SaleOrderSaveVO saveVO) {
-        return Result.success(saleOrderService.create(saveVO, null));
+        return Result.success(saleOrderService.create(saveVO));
     }
 
     @PostMapping("/{id}/cancel")
@@ -69,7 +69,7 @@ public class SaleOrderAdminController {
     @Operation(summary = "作废销售单并回滚库存")
     @OperationLog(module = "销售单", operationType = "作废", description = "作废销售单，ID: #{#id}")
     public Result<Void> cancel(@PathVariable Long id) {
-        saleOrderService.cancel(id, null);
+        saleOrderService.cancel(id);
         return Result.success();
     }
 

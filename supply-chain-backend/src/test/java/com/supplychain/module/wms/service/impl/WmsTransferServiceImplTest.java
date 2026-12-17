@@ -219,7 +219,7 @@ class WmsTransferServiceImplTest {
 
         assertTrue(order.getOutboundNo().startsWith("OB"));
         assertTrue(order.getInboundNo().startsWith("IN"));
-        verify(notificationService).notifyTransferApproved(TO_STORE_ID, "调出门店", TRANSFER_NO);
+        verify(notificationService).notifyTransferApproved("调出门店", TRANSFER_NO);
     }
 
     @Test
@@ -495,7 +495,7 @@ class WmsTransferServiceImplTest {
         assertEquals(0, new BigDecimal("8").compareTo(item.getBookQty()));
         assertEquals(0, new BigDecimal("15.00").compareTo(item.getAmount()));
 
-        verify(notificationService).notifyTransferSubmitted(FROM_STORE_ID, "调出门店", order.getTransferNo(), 1);
+        verify(notificationService).notifyTransferSubmitted("调出门店", order.getTransferNo(), 1);
     }
 
     @Test
@@ -543,12 +543,12 @@ class WmsTransferServiceImplTest {
         SysUser user = new SysUser();
         user.setId(7L);
         user.setUsername("admin");
-        user.setRealName("总部管理员");
+        user.setRealName("后台管理员");
         SaSession session = mock(SaSession.class);
         when(session.get("user")).thenReturn(user);
         MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class);
         stpUtil.when(StpUtil::isLogin).thenReturn(true);
-        stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(7L);
+        stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("u_7");
         stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
         return stpUtil;
     }
@@ -564,7 +564,7 @@ class WmsTransferServiceImplTest {
         assertEquals(ORDER_ID, move.getSourceId());
         assertEquals(TRANSFER_NO, move.getSourceNo());
         assertEquals(7L, move.getOperatorId());
-        assertEquals("总部管理员", move.getOperatorName());
+        assertEquals("后台管理员", move.getOperatorName());
     }
 
     private void assertNullInboundTime(WmsInboundOrder inbound) {

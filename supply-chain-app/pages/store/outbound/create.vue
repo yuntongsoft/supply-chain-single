@@ -118,7 +118,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { createStoreOutbound, getStoreInventoryList, uploadOutboundImage } from '@/utils/store-api.js'
+import { createStoreOutbound, getStoreInventoryList, uploadImage } from '@/utils/store-api.js'
 import { formatQty, getUnitLabel } from '@/utils/dict'
 import { appendInventoryRows, mergeInventoryByProduct } from '@/utils/inventory'
 import { STORE_OUTBOUND_TYPES } from '@/utils/status.js'
@@ -215,7 +215,7 @@ const chooseImage = () => {
       for (const filePath of res.tempFilePaths) {
         try {
           uni.showLoading({ title: '上传中...', mask: true })
-          const result = await uploadOutboundImage(filePath)
+          const result = await uploadImage(filePath)
           imageList.value.push(filePath)
           uploadedFileIds.value.push(result.id || result.fileId)
           uni.hideLoading()

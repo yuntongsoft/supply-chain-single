@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * 销售单登记入参
- * 管理端与门店端共用；门店端的 storeId 由登录态覆盖，不接受前端传入
+ * 管理后台与门店小程序共用，门店恒为配置的唯一门店、录入渠道取会话来源，都不接受入参指定
  *
  * @author supply-chain
  * @since 2026-11-29
@@ -17,9 +17,6 @@ import java.util.List;
 @Data
 @Schema(description = "销售单登记入参")
 public class SaleOrderSaveVO {
-
-    @Schema(description = "门店ID，管理端必填；门店端由登录态决定")
-    private Long storeId;
 
     @Schema(description = "销售业务时间，留空取当前时间；补录过往交易时按实际成交时间填写")
     private LocalDateTime saleTime;

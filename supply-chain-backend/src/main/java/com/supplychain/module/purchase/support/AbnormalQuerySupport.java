@@ -11,11 +11,8 @@ import com.supplychain.module.purchase.dto.PurchaseOrderAbnormalDTO;
 import com.supplychain.module.purchase.dto.PurchaseOrderAbnormalStatisticsDTO;
 import com.supplychain.module.purchase.entity.PurchaseOrder;
 import com.supplychain.module.purchase.entity.PurchaseOrderAbnormal;
-import com.supplychain.module.purchase.entity.PurchaseOrderItem;
 import com.supplychain.module.purchase.mapper.PurchaseOrderAbnormalMapper;
-import com.supplychain.module.purchase.mapper.PurchaseOrderItemMapper;
 import com.supplychain.module.purchase.mapper.PurchaseOrderMapper;
-import com.supplychain.module.store.entity.StoreAccount;
 import com.supplychain.module.supplier.entity.SupplierAccount;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,90 +46,47 @@ public class AbnormalQuerySupport {
      * 采购单 Mapper
      */
     private final PurchaseOrderMapper purchaseOrderMapper;
-    /**
-     * 采购单明细 Mapper，校验门店与采购单的归属关系
-     */
-    private final PurchaseOrderItemMapper purchaseOrderItemMapper;
 
     /**
-     * 管理端异常分页查询，支持按状态与关键字（异常描述、单号等）过滤
+     * 异常分页查询：后台按原始状态过滤，两端 App 的三段标签按展示桶过滤
      *
      * @param param          分页参数
-     * @param abnormalStatus 异常状态，可为空
+     * @param abnormalStatus 原始异常状态，可为空
+     * @param statusBucket   展示桶（0 待处理 / 1 处理中 / 2 已解决），可为空
      * @param keyword        查询关键字，可为空
      * @return 异常分页结果
      */
-    public PageResult<PurchaseOrderAbnormalDTO> page(PageParam param, Integer abnormalStatus, String keyword) {
-        log.info("[异常列表查询] 页码: {}, 每页数量: {}, 状态: {}, 关键词: {}",
-                param.getPageNum(), param.getPageSize(), abnormalStatus, keyword);
+    public PageResult<PurchaseOrderAbnormalDTO> page(PageParam param, Integer abnormalStatus,
+                                                    Integer statusBucket, String keyword) {
+        log.info("[异常列表查询] 页码: {}, 每页数量: {}, 状态: {}, 状态桶: {}, 关键词: {}",
+                param.getPageNum(), param.getPageSize(), abnormalStatus, statusBucket, keyword);
 
-        // 使用 XML SQL 防止 SQL 注入
         Page<PurchaseOrderAbnormal> page = new Page<>(param.getPageNum(), param.getPageSize());
-        Page<PurchaseOrderAbnormal> result = abnormalMapper.pageWithKeyword(page, abnormalStatus, keyword);
+        Page<PurchaseOrderAbnormal> result = abnormalMapper.pageWithKeyword(
+                page, resolveStatuses(abnormalStatus, statusBucket), keyword);
 
-        // 批量预加载采购单信息，避免 N+1 查询
-        List<PurchaseOrderAbnormalDTO> dtoList = convertToDTOList(result.getRecords());
-
-        return PageResult.of(dtoList, result.getTotal(), param.getPageNum(), param.getPageSize());
+        return PageResult.of(toDTOList(result.getRecords()), result.getTotal(),
+                param.getPageNum(), param.getPageSize());
     }
 
     /**
      * 供应商端异常分页查询，供应商 ID 取自当前登录会话
      *
-     * @param param          分页参数
-     * @param abnormalStatus 异常状态，可为空
-     * @param keyword        查询关键字，可为空
+     * @param param        分页参数
+     * @param statusBucket 展示桶，可为空
+     * @param keyword      查询关键字，可为空
      * @return 当前供应商的异常分页结果
      */
-    public PageResult<PurchaseOrderAbnormalDTO> pageBySupplier(PageParam param, Integer abnormalStatus, String keyword) {
-        log.info("[供应商异常列表查询] 页码: {}, 每页数量: {}, 状态: {}, 关键词: {}",
-                param.getPageNum(), param.getPageSize(), abnormalStatus, keyword);
+    public PageResult<PurchaseOrderAbnormalDTO> pageBySupplier(PageParam param, Integer statusBucket, String keyword) {
+        log.info("[供应商异常列表查询] 页码: {}, 每页数量: {}, 状态桶: {}, 关键词: {}",
+                param.getPageNum(), param.getPageSize(), statusBucket, keyword);
 
-        // 从 Session 获取当前供应商ID
-        Object account = StpUtil.getTokenSession().get("account");
-        if (!(account instanceof SupplierAccount)) {
-            throw new BusinessException("PERMISSION_DENIED", "只有供应商用户可以查看异常列表");
-        }
-        
-        Long supplierId = ((SupplierAccount) account).getSupplierId();
-
-        // 使用 XML SQL 防止 SQL 注入
         Page<PurchaseOrderAbnormal> page = new Page<>(param.getPageNum(), param.getPageSize());
-        Page<PurchaseOrderAbnormal> result = abnormalMapper.pageBySupplierWithKeyword(page, supplierId, abnormalStatus, keyword);
+        Page<PurchaseOrderAbnormal> result = abnormalMapper.pageBySupplier(
+                page, currentSupplierId(), resolveStatuses(null, statusBucket), keyword);
 
-        // 批量预加载采购单信息，避免 N+1 查询
-        List<PurchaseOrderAbnormalDTO> dtoList = convertToDTOList(result.getRecords());
-
-        return PageResult.of(dtoList, result.getTotal(), param.getPageNum(), param.getPageSize());
-    }
-
-    /**
-     * 门店端异常分页查询，门店 ID 取自当前登录会话
-     *
-     * @param param          分页参数
-     * @param abnormalStatus 异常状态，可为空
-     * @return 当前门店的异常分页结果
-     */
-    public PageResult<PurchaseOrderAbnormalDTO> pageByStore(PageParam param, Integer abnormalStatus) {
-        log.info("[门店异常列表查询] 页码: {}, 每页数量: {}, 状态: {}",
-                param.getPageNum(), param.getPageSize(), abnormalStatus);
-
-        // 从 Session 获取当前门店ID
-        Object account = StpUtil.getTokenSession().get("account");
-        if (!(account instanceof StoreAccount)) {
-            throw new BusinessException("PERMISSION_DENIED", "只有门店用户可以查看异常列表");
-        }
-        
-        Long storeId = ((StoreAccount) account).getStoreId();
-
-        // 使用 XML SQL 防止 SQL 注入
-        Page<PurchaseOrderAbnormal> page = new Page<>(param.getPageNum(), param.getPageSize());
-        Page<PurchaseOrderAbnormal> result = abnormalMapper.pageByStore(page, storeId, abnormalStatus);
-
-        // 批量预加载采购单信息，避免 N+1 查询
-        List<PurchaseOrderAbnormalDTO> dtoList = convertToDTOList(result.getRecords());
-
-        return PageResult.of(dtoList, result.getTotal(), param.getPageNum(), param.getPageSize());
+        return PageResult.of(toDTOList(result.getRecords()), result.getTotal(),
+                param.getPageNum(), param.getPageSize());
     }
 
     /**
@@ -146,11 +100,11 @@ public class AbnormalQuerySupport {
         if (abnormal == null) {
             throw new BusinessException("ABNORMAL_NOT_FOUND", "异常记录不存在");
         }
-        return convertToDTO(abnormal);
+        return toDTO(abnormal, loadOrder(abnormal.getOrderId()));
     }
 
     /**
-     * 查询指定采购单下的全部异常记录，按创建时间倒序，批量预加载采购单信息避免 N+1
+     * 查询指定采购单下的全部异常记录，按创建时间倒序
      *
      * @param orderId 采购单 ID
      * @return 异常列表，无记录时返回空列表
@@ -161,60 +115,7 @@ public class AbnormalQuerySupport {
                         .eq(PurchaseOrderAbnormal::getOrderId, orderId)
                         .orderByDesc(PurchaseOrderAbnormal::getCreateTime)
         );
-        return convertList(abnormals);
-    }
-
-    /**
-     * 门店查看异常详情：校验异常归属当前门店（订单级异常需订单含本门店明细）
-     *
-     * @param id 异常记录 ID
-     * @return 异常详情
-     */
-    public PurchaseOrderAbnormalDTO getStoreDetail(Long id) {
-        Long storeId = getCurrentStoreId();
-        PurchaseOrderAbnormal abnormal = abnormalMapper.selectById(id);
-        if (abnormal == null) {
-            throw new BusinessException("ABNORMAL_NOT_FOUND", "异常记录不存在");
-        }
-        PurchaseOrder order = abnormal.getOrderId() == null ? null
-                : purchaseOrderMapper.selectById(abnormal.getOrderId());
-        if (order == null) {
-            throw new BusinessException("ABNORMAL_NOT_FOUND", "异常记录不存在");
-        }
-        boolean owned = abnormal.getStoreId() != null
-                ? storeId.equals(abnormal.getStoreId())
-                : purchaseOrderItemMapper.selectCount(new LambdaQueryWrapper<PurchaseOrderItem>()
-                        .eq(PurchaseOrderItem::getOrderId, order.getId())
-                        .eq(PurchaseOrderItem::getStoreId, storeId)) > 0;
-        if (!owned) {
-            throw new BusinessException("PERMISSION_DENIED", "无权查看该异常记录");
-        }
-        return convertToDTO(abnormal);
-    }
-
-    /**
-     * 门店按采购单查询异常：仅返回当前门店可见的异常记录
-     *
-     * @param orderId 采购单 ID
-     * @return 异常列表
-     */
-    public List<PurchaseOrderAbnormalDTO> getStoreByOrderId(Long orderId) {
-        Long storeId = getCurrentStoreId();
-        long owned = purchaseOrderItemMapper.selectCount(new LambdaQueryWrapper<PurchaseOrderItem>()
-                .eq(PurchaseOrderItem::getOrderId, orderId)
-                .eq(PurchaseOrderItem::getStoreId, storeId));
-        if (owned == 0) {
-            throw new BusinessException("PERMISSION_DENIED", "无权查看该采购单");
-        }
-        List<PurchaseOrderAbnormal> abnormals = abnormalMapper.selectList(
-                new LambdaQueryWrapper<PurchaseOrderAbnormal>()
-                        .eq(PurchaseOrderAbnormal::getOrderId, orderId)
-                        .and(wrapper -> wrapper.eq(PurchaseOrderAbnormal::getStoreId, storeId)
-                                .or()
-                                .isNull(PurchaseOrderAbnormal::getStoreId))
-                        .orderByDesc(PurchaseOrderAbnormal::getCreateTime)
-        );
-        return convertList(abnormals);
+        return toDTOList(abnormals);
     }
 
     /**
@@ -224,17 +125,16 @@ public class AbnormalQuerySupport {
      * @return 异常详情
      */
     public PurchaseOrderAbnormalDTO getSupplierDetail(Long id) {
-        Long supplierId = getCurrentSupplierId();
+        Long supplierId = currentSupplierId();
         PurchaseOrderAbnormal abnormal = abnormalMapper.selectById(id);
         if (abnormal == null) {
             throw new BusinessException("ABNORMAL_NOT_FOUND", "异常记录不存在");
         }
-        PurchaseOrder order = abnormal.getOrderId() == null ? null
-                : purchaseOrderMapper.selectById(abnormal.getOrderId());
+        PurchaseOrder order = loadOrder(abnormal.getOrderId());
         if (order == null || !supplierId.equals(order.getSupplierId())) {
             throw new BusinessException("PERMISSION_DENIED", "无权查看该异常记录");
         }
-        return convertToDTO(abnormal);
+        return toDTO(abnormal, order);
     }
 
     /**
@@ -244,8 +144,8 @@ public class AbnormalQuerySupport {
      * @return 异常列表
      */
     public List<PurchaseOrderAbnormalDTO> getSupplierByOrderId(Long orderId) {
-        Long supplierId = getCurrentSupplierId();
-        PurchaseOrder order = purchaseOrderMapper.selectById(orderId);
+        Long supplierId = currentSupplierId();
+        PurchaseOrder order = loadOrder(orderId);
         if (order == null || !supplierId.equals(order.getSupplierId())) {
             throw new BusinessException("PERMISSION_DENIED", "无权查看该采购单");
         }
@@ -253,43 +153,67 @@ public class AbnormalQuerySupport {
     }
 
     /**
-     * 批量转换异常记录，预加载采购单信息避免 N+1
+     * 管理端异常统计：全量口径，含各状态数量与今日新增
      *
-     * @param abnormals 异常记录
-     * @return 异常 DTO 列表
+     * @return 异常统计数据
      */
-    private List<PurchaseOrderAbnormalDTO> convertList(List<PurchaseOrderAbnormal> abnormals) {
-        if (abnormals.isEmpty()) {
-            return Collections.emptyList();
-        }
-        Set<Long> orderIds = abnormals.stream()
-                .map(PurchaseOrderAbnormal::getOrderId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        Map<Long, PurchaseOrder> orderMap;
-        if (!orderIds.isEmpty()) {
-            orderMap = purchaseOrderMapper.selectBatchIds(orderIds).stream()
-                    .collect(Collectors.toMap(PurchaseOrder::getId, order -> order));
-        } else {
-            orderMap = Collections.emptyMap();
-        }
-        final Map<Long, PurchaseOrder> finalOrderMap = orderMap;
-        return abnormals.stream()
-                .map(abnormal -> convertToDTOWithCache(abnormal, finalOrderMap))
-                .collect(Collectors.toList());
+    public PurchaseOrderAbnormalStatisticsDTO getStatistics() {
+        return statistics(null);
     }
 
     /**
-     * 从 Session 获取当前门店 ID
+     * 供应商端异常统计：只统计本供应商的异常
      *
-     * @return 门店 ID
+     * @return 异常统计数据
      */
-    private Long getCurrentStoreId() {
-        Object account = StpUtil.getTokenSession().get("account");
-        if (!(account instanceof StoreAccount)) {
-            throw new BusinessException("PERMISSION_DENIED", "只有门店用户可以查看异常");
+    public PurchaseOrderAbnormalStatisticsDTO getSupplierStatistics() {
+        return statistics(currentSupplierId());
+    }
+
+    /**
+     * 按状态分组统计，supplierId 为空即全量口径；展示分桶由调用方按状态数量自行合并
+     *
+     * @param supplierId 供应商 ID，可为空
+     * @return 各状态数量与今日新增
+     */
+    private PurchaseOrderAbnormalStatisticsDTO statistics(Long supplierId) {
+        Map<String, Long> counts = new HashMap<>();
+        long total = 0L;
+        for (Map<String, Object> row : abnormalMapper.countGroupByStatus(supplierId)) {
+            long count = ((Number) row.get("total")).longValue();
+            counts.put(Objects.toString(row.get("abnormalStatus"), ""), count);
+            total += count;
         }
-        return ((StoreAccount) account).getStoreId();
+
+        PurchaseOrderAbnormalStatisticsDTO statistics = PurchaseOrderAbnormalStatisticsDTO.builder()
+                .total(total)
+                .pending(counts.getOrDefault(StatusEnum.AbnormalStatus.PENDING.getCode(), 0L))
+                .processing(counts.getOrDefault(StatusEnum.AbnormalStatus.PROCESSING.getCode(), 0L))
+                .resolved(counts.getOrDefault(StatusEnum.AbnormalStatus.RESOLVED.getCode(), 0L))
+                .closed(counts.getOrDefault(StatusEnum.AbnormalStatus.CLOSED.getCode(), 0L))
+                .escalated(counts.getOrDefault(StatusEnum.AbnormalStatus.ESCALATED.getCode(), 0L))
+                .todayNew(abnormalMapper.countCreatedSince(
+                        LocalDateTime.now().toLocalDate().atStartOfDay(), supplierId))
+                .build();
+
+        log.info("[异常统计] 供应商: {}, 结果: {}", supplierId, statistics);
+        return statistics;
+    }
+
+    /**
+     * 状态过滤统一收成分状态列表，SQL 只认列表：调整桶成员不必改 mapper XML
+     *
+     * @param abnormalStatus 原始状态，可为空
+     * @param statusBucket   展示桶，优先于原始状态
+     * @return 状态编码列表，空列表表示不限状态
+     */
+    private List<String> resolveStatuses(Integer abnormalStatus, Integer statusBucket) {
+        if (statusBucket != null) {
+            return StatusEnum.AbnormalStatus.bucketMembers(statusBucket);
+        }
+        return abnormalStatus == null
+                ? Collections.emptyList()
+                : List.of(String.valueOf(abnormalStatus));
     }
 
     /**
@@ -297,51 +221,44 @@ public class AbnormalQuerySupport {
      *
      * @return 供应商 ID
      */
-    private Long getCurrentSupplierId() {
+    private Long currentSupplierId() {
         Object account = StpUtil.getTokenSession().get("account");
-        if (!(account instanceof SupplierAccount)) {
+        if (!(account instanceof SupplierAccount supplierAccount)) {
             throw new BusinessException("PERMISSION_DENIED", "只有供应商用户可以查看异常");
         }
-        return ((SupplierAccount) account).getSupplierId();
+        return supplierAccount.getSupplierId();
     }
 
     /**
-     * 批量转换为DTO（避免 N+1 查询）
+     * 批量转换异常记录，预加载采购单避免 N+1
+     *
+     * @param abnormals 异常记录
+     * @return 异常 DTO 列表
      */
-    private List<PurchaseOrderAbnormalDTO> convertToDTOList(List<PurchaseOrderAbnormal> abnormals) {
+    private List<PurchaseOrderAbnormalDTO> toDTOList(List<PurchaseOrderAbnormal> abnormals) {
         if (abnormals == null || abnormals.isEmpty()) {
             return Collections.emptyList();
         }
-
-        // 第1步：提取所有订单ID
         Set<Long> orderIds = abnormals.stream()
                 .map(PurchaseOrderAbnormal::getOrderId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-
-        // 第2步：批量查询采购单
-        Map<Long, PurchaseOrder> orderMap;
-        if (!orderIds.isEmpty()) {
-            List<PurchaseOrder> orders = purchaseOrderMapper.selectBatchIds(orderIds);
-            orderMap = orders.stream()
-                    .collect(Collectors.toMap(PurchaseOrder::getId, order -> order));
-        } else {
-            orderMap = Collections.emptyMap();
-        }
-
-        // 第3步：转换 DTO，从缓存中获取订单信息
-        final Map<Long, PurchaseOrder> finalOrderMap = orderMap;
+        Map<Long, PurchaseOrder> orderMap = orderIds.isEmpty() ? Collections.emptyMap()
+                : purchaseOrderMapper.selectBatchIds(orderIds).stream()
+                        .collect(Collectors.toMap(PurchaseOrder::getId, order -> order));
         return abnormals.stream()
-                .map(abnormal -> convertToDTOWithCache(abnormal, finalOrderMap))
+                .map(abnormal -> toDTO(abnormal, orderMap.get(abnormal.getOrderId())))
                 .collect(Collectors.toList());
     }
 
-    /**
-     * 使用缓存转换单个DTO
-     */
-    private PurchaseOrderAbnormalDTO convertToDTOWithCache(PurchaseOrderAbnormal abnormal, Map<Long, PurchaseOrder> orderMap) {
-        PurchaseOrder order = orderMap.get(abnormal.getOrderId());
+    private PurchaseOrder loadOrder(Long orderId) {
+        return orderId == null ? null : purchaseOrderMapper.selectById(orderId);
+    }
 
+    /**
+     * 转换单条异常，关联采购单由调用方给出（详情单查、列表批量预加载）
+     */
+    private PurchaseOrderAbnormalDTO toDTO(PurchaseOrderAbnormal abnormal, PurchaseOrder order) {
         return PurchaseOrderAbnormalDTO.builder()
                 .id(abnormal.getId())
                 .orderId(abnormal.getOrderId())
@@ -369,162 +286,5 @@ public class AbnormalQuerySupport {
                 .createTime(abnormal.getCreateTime())
                 .updateTime(abnormal.getUpdateTime())
                 .build();
-    }
-
-    /**
-     * 转换为DTO（单个查询，用于详情接口）
-     */
-    private PurchaseOrderAbnormalDTO convertToDTO(PurchaseOrderAbnormal abnormal) {
-        PurchaseOrder order = purchaseOrderMapper.selectById(abnormal.getOrderId());
-
-        return PurchaseOrderAbnormalDTO.builder()
-                .id(abnormal.getId())
-                .orderId(abnormal.getOrderId())
-                .orderNo(order != null ? order.getOrderNo() : "")
-                .supplierName(order != null ? order.getSupplierName() : "")
-                .abnormalType(abnormal.getAbnormalType())
-                .description(abnormal.getDescription())
-                .handleMethod(abnormal.getHandleMethod())
-                .handleResult(abnormal.getHandleResult())
-                .abnormalStatus(abnormal.getAbnormalStatus())
-                .evidenceImages(abnormal.getEvidenceImages())
-                .evidenceFiles(abnormal.getEvidenceFiles())
-                .supplierResponse(abnormal.getSupplierResponse())
-                .supplierResponseTime(abnormal.getSupplierResponseTime())
-                .adminRemark(abnormal.getAdminRemark())
-                .adminHandleTime(abnormal.getAdminHandleTime())
-                .refundAmount(abnormal.getRefundAmount())
-                .compensationAmount(abnormal.getCompensationAmount())
-                .resolveTime(abnormal.getResolveTime())
-                .resolveMethod(abnormal.getResolveMethod())
-                .escalationCount(abnormal.getEscalationCount())
-                .lastEscalationTime(abnormal.getLastEscalationTime())
-                .operatorId(abnormal.getOperatorId())
-                .operatorName(abnormal.getOperatorName())
-                .createTime(abnormal.getCreateTime())
-                .updateTime(abnormal.getUpdateTime())
-                .build();
-    }
-
-    /**
-     * 统计当前供应商的异常数量，按待处理、处理中、已解决三个状态返回
-     *
-     * @return 状态到数量的映射
-     */
-    public Object getSupplierStats() {
-        log.info("[获取供应商异常统计数据]");
-
-        // 从 Session 获取当前供应商ID
-        Object account = StpUtil.getTokenSession().get("account");
-        if (!(account instanceof SupplierAccount)) {
-            throw new BusinessException("PERMISSION_DENIED", "只有供应商用户可以查看统计数据");
-        }
-        
-        Long supplierId = ((SupplierAccount) account).getSupplierId();
-
-        // 使用 XML SQL 防止 SQL 注入
-        List<PurchaseOrderAbnormal> allAbnormals = abnormalMapper.countBySupplierId(supplierId);
-
-        // 按状态分组统计
-        Map<String, Long> statsMap = allAbnormals.stream()
-                .collect(Collectors.groupingBy(
-                        PurchaseOrderAbnormal::getAbnormalStatus,
-                        Collectors.counting()
-                ));
-
-        // 构建返回结果：卡片三段需覆盖全部状态，已升级归入处理中，已关闭归入已解决
-        Map<String, Integer> result = new HashMap<>();
-        result.put("pending", countBucket(statsMap, 0));
-        result.put("processing", countBucket(statsMap, 1));
-        result.put("resolved", countBucket(statsMap, 2));
-
-        log.info("[获取供应商异常统计数据] 完成: {}", result);
-        return result;
-    }
-
-    /**
-     * 统计当前门店的异常数量，按待处理、处理中、已解决三个状态返回
-     *
-     * @return 状态到数量的映射
-     */
-    public Object getStoreStats() {
-        log.info("[获取门店异常统计数据]");
-
-        // 从 Session 获取当前门店ID
-        Object account = StpUtil.getTokenSession().get("account");
-        if (!(account instanceof StoreAccount)) {
-            throw new BusinessException("PERMISSION_DENIED", "只有门店用户可以查看统计数据");
-        }
-        
-        Long storeId = ((StoreAccount) account).getStoreId();
-
-        // 使用 XML SQL 防止 SQL 注入
-        List<PurchaseOrderAbnormal> allAbnormals = abnormalMapper.countByStoreId(storeId);
-
-        // 按状态分组统计
-        Map<String, Long> statsMap = allAbnormals.stream()
-                .collect(Collectors.groupingBy(
-                        PurchaseOrderAbnormal::getAbnormalStatus,
-                        Collectors.counting()
-                ));
-
-        // 构建返回结果：与列表筛选口径一致，已升级归入处理中，已关闭归入已解决
-        Map<String, Integer> result = new HashMap<>();
-        result.put("pending", countBucket(statsMap, 0));
-        result.put("processing", countBucket(statsMap, 1));
-        result.put("resolved", countBucket(statsMap, 2));
-
-        log.info("[获取门店异常统计数据] 完成: {}", result);
-        return result;
-    }
-
-    /**
-     * 汇总指定展示桶的异常数量，桶成员与列表筛选共用枚举定义
-     *
-     * @param statsMap 状态到数量的映射
-     * @param bucket   展示桶编码（0 待处理 / 1 处理中 / 2 已解决）
-     * @return 合并后的数量
-     */
-    private int countBucket(Map<String, Long> statsMap, int bucket) {
-        long total = 0L;
-        for (String code : StatusEnum.AbnormalStatus.bucketMembers(bucket)) {
-            total += statsMap.getOrDefault(code, 0L);
-        }
-        return (int) total;
-    }
-
-    /**
-     * 管理端异常统计：汇总总数、各状态数量与今日新增数量
-     *
-     * @return 异常统计数据
-     */
-    public PurchaseOrderAbnormalStatisticsDTO getAdminStats() {
-        log.info("[获取管理员端异常统计数据]");
-
-        // 使用 COUNT + GROUP BY 统计，避免全量加载到内存
-        Map<String, Long> statsMap = new HashMap<>();
-        long total = 0L;
-        for (Map<String, Object> row : abnormalMapper.countGroupByStatus()) {
-            String status = Objects.toString(row.get("abnormalStatus"), "");
-            long count = ((Number) row.get("total")).longValue();
-            statsMap.put(status, count);
-            total += count;
-        }
-
-        LocalDateTime todayStart = LocalDateTime.now().toLocalDate().atStartOfDay();
-        long todayNew = abnormalMapper.countCreatedSince(todayStart);
-
-        PurchaseOrderAbnormalStatisticsDTO statistics = PurchaseOrderAbnormalStatisticsDTO.builder()
-                .total(total)
-                .pending(statsMap.getOrDefault(StatusEnum.AbnormalStatus.PENDING.getCode(), 0L))
-                .processing(statsMap.getOrDefault(StatusEnum.AbnormalStatus.PROCESSING.getCode(), 0L))
-                .resolved(statsMap.getOrDefault(StatusEnum.AbnormalStatus.RESOLVED.getCode(), 0L))
-                .closed(statsMap.getOrDefault(StatusEnum.AbnormalStatus.CLOSED.getCode(), 0L))
-                .escalated(statsMap.getOrDefault(StatusEnum.AbnormalStatus.ESCALATED.getCode(), 0L))
-                .todayNew(todayNew)
-                .build();
-
-        log.info("[获取管理员端异常统计数据] 完成: {}", statistics);
-        return statistics;
     }
 }

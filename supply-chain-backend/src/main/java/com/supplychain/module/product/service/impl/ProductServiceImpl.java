@@ -225,25 +225,27 @@ public class ProductServiceImpl implements ProductService {
     }
 
     /**
-     * 查询门店端可选商品，仅返回启用状态，支持按分类与关键字过滤，最多返回 100 条
+     * 选品下拉分页：只返回启用状态商品，字段裁剪到挑商品所需，按 ID 排序保证翻页稳定
      *
+     * @param param      分页参数
      * @param categoryId 分类 ID，可为空
      * @param keyword    商品名称或编码关键字，可为空
-     * @return 商品简要信息列表
+     * @return 商品简要信息分页
      */
     @Override
-    public List<ProductSimpleDTO> getProductListForStore(Long categoryId, String keyword) {
-        Page<Product> page = new Page<>(1, 100); // 默认分页，最多返回100条
+    public PageResult<ProductSimpleDTO> pageOptions(PageParam param, Long categoryId, String keyword) {
+        Page<Product> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<Product>()
                 .eq(Product::getStatus, StatusEnum.CommontStatus.ENABLED.getValue())
                 .eq(categoryId != null, Product::getCategoryId, categoryId)
                 .and(keyword != null && !keyword.isEmpty(), w -> w
                         .like(Product::getProductName, keyword)
                         .or()
-                        .like(Product::getProductCode, keyword));
+                        .like(Product::getProductCode, keyword))
+                .orderByAsc(Product::getId);
         Page<Product> result = productMapper.selectPage(page, wrapper);
-        
-        return result.getRecords().stream()
+
+        List<ProductSimpleDTO> records = result.getRecords().stream()
                 .map(product -> new ProductSimpleDTO(
                         product.getId(),
                         product.getProductName(),
@@ -254,6 +256,7 @@ public class ProductServiceImpl implements ProductService {
                         product.getCategoryId()
                 ))
                 .collect(Collectors.toList());
+        return PageResult.of(records, result.getTotal(), param.getPageNum(), param.getPageSize());
     }
 
     /**

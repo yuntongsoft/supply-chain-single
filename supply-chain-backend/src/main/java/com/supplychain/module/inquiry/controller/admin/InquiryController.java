@@ -113,6 +113,7 @@ public class InquiryController {
     }
 
     @PostMapping("/{id}/evaluate")
+    @SaCheckPermission("inquiry:award")
     @Operation(summary = "进入评标")
     public Result<Void> startEvaluation(@PathVariable Long id) {
         inquiryOrderService.startEvaluation(id);

@@ -91,7 +91,7 @@ public class PurchaseOrderCreationSupport {
 
     /**
      * 采购单进入履约的动作点：写履约记录，并把明细登成往来台账的下单承诺。
-     * 定标、直接询价、总部直采审核通过三条链路都汇到这里，少接一处会让那张单在应付台账里没有承诺行，
+     * 定标、直接询价、直采审核通过三条链路都汇到这里，少接一处会让那张单在应付台账里没有承诺行，
      * 三单匹配的差额全是它
      */
     public void createFulfillmentRecord(Long orderId) {

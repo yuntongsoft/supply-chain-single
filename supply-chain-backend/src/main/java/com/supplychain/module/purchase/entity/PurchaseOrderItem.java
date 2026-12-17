@@ -35,7 +35,7 @@ public class PurchaseOrderItem extends BaseEntity {
 
     /**
      * 核销的需求汇总明细ID（关联demand_aggregate_item）
-     * 总部直接采购从要货汇总带出商品时落，询价定标生成的明细为空
+     * 直接采购从要货汇总带出商品时落，询价定标生成的明细为空
      */
     @TableField("agg_item_id")
     private Long aggItemId;

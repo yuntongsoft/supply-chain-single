@@ -7,6 +7,7 @@ import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.exception.BusinessException;
+import com.supplychain.common.util.LoginUserUtil;
 import com.supplychain.module.purchase.dto.PurchaseOrderDetailDTO;
 import com.supplychain.module.supplier.dto.SupplierFulfillmentDTO;
 import com.supplychain.module.supplier.dto.SupplierLedgerDTO;
@@ -81,7 +82,7 @@ public class SupplierFulfillmentServiceImpl implements SupplierFulfillmentServic
         LambdaQueryWrapper<PurchaseOrder> wrapper = new LambdaQueryWrapper<PurchaseOrder>()
                 // MyBatis-Plus 自动添加 WHERE deleted = 0，无需手动指定
                 .eq(PurchaseOrder::getSupplierId, supplierId)
-                // 待审核的单子总部还没批，供应商此时既不该看到也不该配货
+                // 待审核的单子后台还没批，供应商此时既不该看到也不该配货
                 .notIn(PurchaseOrder::getStatus, StatusEnum.PurchaseOrderStatus.INACTIVE_VALUES)
                 .orderByDesc(PurchaseOrder::getCreateTime);
         // 「待配货」Tab 需要同时匹配待配送(0)与待配货(1)，按逗号拆分后多状态查询
@@ -235,7 +236,7 @@ public class SupplierFulfillmentServiceImpl implements SupplierFulfillmentServic
         fulfillment.setOrderId(id);
         fulfillment.setStage(StatusEnum.StageStatus.PICKED.getValue());
         fulfillment.setStockoutRemark(vo.getRemark() != null ? vo.getRemark() : "");
-        fulfillment.setOperatorId(StpUtil.getLoginIdAsLong());
+        fulfillment.setOperatorId(LoginUserUtil.getSupplierAccountId());
         fulfillment.setOperatorName(account.getContactName());
         fulfillmentMapper.insert(fulfillment);
 
@@ -348,7 +349,7 @@ public class SupplierFulfillmentServiceImpl implements SupplierFulfillmentServic
             fulfillment.setDeliveryTime(LocalDateTime.now());
             fulfillment.setDeliveryProof(detail.getRemark() != null ? detail.getRemark() : "");
             fulfillment.setPackingVideo("");
-            fulfillment.setOperatorId(StpUtil.getLoginIdAsLong());
+            fulfillment.setOperatorId(LoginUserUtil.getSupplierAccountId());
             fulfillment.setOperatorName(account.getContactName());
             fulfillmentMapper.insert(fulfillment);
 
@@ -372,10 +373,8 @@ public class SupplierFulfillmentServiceImpl implements SupplierFulfillmentServic
         orderUpdate.setStatus(StatusEnum.PurchaseOrderStatus.SHIPPED.getValue());
         purchaseOrderMapper.updateById(orderUpdate);
 
-        // 通知各门店供应商已发货
-        for (SupplierShippingVO.ShipDetail detail : shipDetails) {
-            sysNotificationService.notifyShipped(detail.getStoreId(), order.getOrderNo(), order.getSupplierName());
-        }
+        // 发货提醒面向门店员工，与门店数量无关，一条即可
+        sysNotificationService.notifyShipped(order.getOrderNo(), order.getSupplierName());
 
         log.info("采购单发货完成, orderId: {}, totalStores: {}", id, shipDetails.size());
     }
@@ -464,7 +463,7 @@ public class SupplierFulfillmentServiceImpl implements SupplierFulfillmentServic
         if (!Objects.equals(order.getSupplierId(), getCurrentSupplierId())) {
             throw new BusinessException("ORDER_NOT_OWNED", "无权操作该采购单");
         }
-        // 列表里已经排除这三态，详情按同口径处理，否则知道单号就能读出总部还没批的采购内容
+        // 列表里已经排除这三态，详情按同口径处理，否则知道单号就能读出后台还没批的采购内容
         if (StatusEnum.PurchaseOrderStatus.isInactive(order.getStatus())) {
             throw new BusinessException("ORDER_NOT_FOUND", "采购单不存在");
         }

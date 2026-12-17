@@ -662,7 +662,7 @@ CREATE TABLE `quote_item`  (
   `product_image` varchar(2048) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '商品图片 ID 列表，JSON格式',
   `product_video` varchar(2048) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '商品视频 ID 列表，JSON格式',
   `warranty` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '质保方案',
-  `purchase_price` decimal(10, 2) NULL DEFAULT NULL COMMENT '采购单价（中标后总部核定）',
+  `purchase_price` decimal(10, 2) NULL DEFAULT NULL COMMENT '采购单价（中标后后台核定）',
   `actual_supply_quantity` decimal(10, 2) NULL DEFAULT NULL COMMENT '实际供货数量',
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `uk_quote_inquiry_item`(`quote_id` ASC, `inquiry_item_id` ASC, (IF(`deleted` = 0, 0, NULL))) USING BTREE,
@@ -802,7 +802,7 @@ CREATE TABLE `store_account`  (
   `contact_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '联系人姓名',
   `contact_phone` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '联系电话',
   `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '0' COMMENT '账号状态: 0-启用 1-禁用',
-  `notification_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '1' COMMENT '消息通知: 0-关闭 1-开启',
+  `notification_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '0' COMMENT '消息通知开关: 0-开启（默认） 1-关闭',
   `remark` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '备注',
   `create_time` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -815,7 +815,8 @@ CREATE TABLE `store_account`  (
 -- ----------------------------
 -- Records of store_account
 -- ----------------------------
-INSERT INTO `store_account` VALUES (1, 1, 'store_bj_cy', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '张三', '13800138001', '0', '0', '北京朝阳门店管理员', '2026-01-15 10:00:00', '2026-06-15 18:11:16', 0);
+-- 表结构保留，账号不种在这里：门店员工统一用 sys_user 登录，
+-- 同一份凭据在两处各存一份只会让后来的人猜哪张表才是真的
 
 -- ----------------------------
 -- Table structure for supplier
@@ -866,7 +867,7 @@ CREATE TABLE `supplier_account`  (
   `contact_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '联系人姓名',
   `contact_phone` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '联系电话',
   `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '0' COMMENT '账号状态: 0-启用 1-禁用',
-  `notification_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '1' COMMENT '消息通知: 0-关闭 1-开启',
+  `notification_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '0' COMMENT '消息通知开关: 0-开启（默认） 1-关闭',
   `remark` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '备注',
   `create_time` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -880,10 +881,10 @@ CREATE TABLE `supplier_account`  (
 -- Records of supplier_account
 -- ----------------------------
 INSERT INTO `supplier_account` VALUES (1, 1, 'supp_xinyuan', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '刘强', '13900139001', '0', '0', '北京鑫源食品', '2026-01-10 10:00:00', '2026-06-12 11:24:12', 0);
-INSERT INTO `supplier_account` VALUES (2, 2, 'supp_hengtong', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '陈刚', '13900139002', '0', '1', '上海恒通日用', '2026-01-15 10:00:00', '2026-06-10 18:12:45', 0);
-INSERT INTO `supplier_account` VALUES (3, 3, 'supp_huanan', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '李明', '13900139003', '0', '1', '广州华南粮油', '2026-02-01 10:00:00', '2026-06-10 18:12:48', 0);
+INSERT INTO `supplier_account` VALUES (2, 2, 'supp_hengtong', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '陈刚', '13900139002', '0', '0', '上海恒通日用', '2026-01-15 10:00:00', '2026-06-10 18:12:45', 0);
+INSERT INTO `supplier_account` VALUES (3, 3, 'supp_huanan', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '李明', '13900139003', '0', '0', '广州华南粮油', '2026-02-01 10:00:00', '2026-06-10 18:12:48', 0);
 INSERT INTO `supplier_account` VALUES (4, 4, 'supp_jiamei', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '周芳', '13900139004', '0', '1', '深圳佳美生鲜', '2026-02-20 10:00:00', '2026-06-10 18:12:50', 0);
-INSERT INTO `supplier_account` VALUES (5, 5, 'supp_wangwang', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '吴涛', '13900139005', '0', '1', '杭州旺旺零食', '2026-03-01 10:00:00', '2026-06-10 18:12:54', 0);
+INSERT INTO `supplier_account` VALUES (5, 5, 'supp_wangwang', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '吴涛', '13900139005', '0', '0', '杭州旺旺零食', '2026-03-01 10:00:00', '2026-06-10 18:12:54', 0);
 
 -- ----------------------------
 -- Table structure for sys_config
@@ -1099,9 +1100,8 @@ INSERT INTO `sys_dict_item` VALUES (110, 28, '手动', '1', '1', 2, '0', '', '20
 INSERT INTO `sys_dict_item` VALUES (138, 28, '直接询价', '2', '2', 3, '0', '', '2026-11-02 12:35:00', '2026-11-02 12:35:00', 0);
 INSERT INTO `sys_dict_item` VALUES (111, 29, '未读', '0', '0', 1, '0', '', '2026-06-07 17:15:50', '2026-06-07 17:15:50', 0);
 INSERT INTO `sys_dict_item` VALUES (112, 29, '已读', '1', '1', 2, '0', '', '2026-06-07 17:16:07', '2026-06-07 17:16:07', 0);
-INSERT INTO `sys_dict_item` VALUES (113, 30, '门店', '0', '0', 1, '0', '', '2026-06-07 17:19:11', '2026-06-07 17:19:11', 0);
-INSERT INTO `sys_dict_item` VALUES (114, 30, '供应商', '1', '1', 2, '0', '', '2026-06-07 17:19:20', '2026-06-07 17:19:20', 0);
-INSERT INTO `sys_dict_item` VALUES (115, 30, '管理员', '2', '2', 3, '0', '', '2026-06-07 17:19:28', '2026-06-07 17:19:28', 0);
+INSERT INTO `sys_dict_item` VALUES (113, 30, '门店员工', '0', '0', 1, '0', '', '2026-06-07 17:19:11', '2026-06-07 17:19:11', 0);
+INSERT INTO `sys_dict_item` VALUES (114, 30, '供应商账号', '1', '1', 2, '0', '', '2026-06-07 17:19:20', '2026-06-07 17:19:20', 0);
 INSERT INTO `sys_dict_item` VALUES (116, 31, '华北', '0', '0', 1, '0', '', '2026-06-07 18:24:53', '2026-06-07 18:24:53', 0);
 INSERT INTO `sys_dict_item` VALUES (117, 31, '东北', '1', '1', 2, '0', '', '2026-06-07 18:25:12', '2026-06-07 18:25:12', 0);
 INSERT INTO `sys_dict_item` VALUES (118, 31, '华东', '2', '2', 3, '0', '', '2026-06-07 18:25:30', '2026-06-07 18:25:30', 0);
@@ -1272,9 +1272,9 @@ CREATE TABLE `sys_notice_config`  (
   `notice_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '通知名称',
   `notice_code` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '通知编码',
   `notice_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT 'business' COMMENT '通知类型: business-业务通知 warning-预警提醒 system-系统消息',
-  `sms_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '1' COMMENT '短信通知: 0-关闭 1-开启',
-  `sys_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '1' COMMENT '系统站内信: 0-关闭 1-开启',
-  `email_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '0' COMMENT '邮件推送: 0-关闭 1-开启',
+  `sms_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '1' COMMENT '短信通知: 0-开启 1-关闭（未接短信网关，默认关闭）',
+  `sys_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '0' COMMENT '系统站内信: 0-开启（默认） 1-关闭',
+  `email_enabled` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '1' COMMENT '邮件推送: 0-开启 1-关闭（未接邮件网关，默认关闭）',
   `trigger_rule` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '触发规则说明',
   `remark` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '备注',
   `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '0' COMMENT '状态: 0-启用 1-禁用',
@@ -1290,9 +1290,9 @@ CREATE TABLE `sys_notice_config`  (
 -- ----------------------------
 -- Records of sys_notice_config
 -- ----------------------------
-INSERT INTO `sys_notice_config` VALUES (2, '要货审核通知', 'PURCHASE_REQUEST', 'business', '1', '0', '1', '门店提交要货申请时通知管理员；管理员审核通过或驳回时通知门店', '包含：新要货申请、审核通过、审核驳回', '0', '2026-06-04 12:27:54', '2026-06-07 15:41:21', 0);
-INSERT INTO `sys_notice_config` VALUES (3, '询价报价通知', 'INQUIRY', 'business', '1', '0', '1', '询价单创建时通知供应商；供应商提交报价时通知管理员；评标完成时通知供应商中标/未中标', '包含：询价邀请、报价提交、中标通知、未中标通知', '0', '2026-06-04 12:27:54', '2026-06-07 15:41:22', 0);
-INSERT INTO `sys_notice_config` VALUES (4, '采购履约通知', 'PURCHASE_ORDER', 'business', '1', '0', '1', '采购单创建时通知供应商；供应商发货时通知门店；门店确认收货时通知供应商；履约异常时通知供应商和管理员', '包含：新采购单、发货通知、收货确认、履约异常', '0', '2026-06-04 12:27:54', '2026-06-07 15:41:23', 0);
+INSERT INTO `sys_notice_config` VALUES (2, '要货审核通知', 'PURCHASE_REQUEST', 'business', '1', '0', '1', '要货申请提交后提醒员工审核；审核通过或驳回后把结果发给员工', '包含：新要货申请、审核通过、审核驳回', '0', '2026-06-04 12:27:54', '2026-06-07 15:41:21', 0);
+INSERT INTO `sys_notice_config` VALUES (3, '询价报价通知', 'INQUIRY', 'business', '1', '0', '1', '询价单创建时通知供应商；供应商提交报价时提醒员工比价；评标完成时通知供应商中标/未中标', '包含：询价邀请、报价提交、中标通知、未中标通知', '0', '2026-06-04 12:27:54', '2026-06-07 15:41:22', 0);
+INSERT INTO `sys_notice_config` VALUES (4, '采购履约通知', 'PURCHASE_ORDER', 'business', '1', '0', '1', '采购单创建时通知供应商；供应商发货后提醒员工收货；确认收货后通知供应商；履约异常时通知供应商与员工', '包含：新采购单、发货通知、收货确认、履约异常', '0', '2026-06-04 12:27:54', '2026-06-07 15:41:23', 0);
 INSERT INTO `sys_notice_config` VALUES (5, '系统通知', 'SYSTEM', 'system', '1', '0', '1', '系统级通知，如系统维护公告、版本更新提醒等', '系统广播消息', '0', '2026-06-04 12:27:54', '2026-06-07 15:41:24', 0);
 
 -- ----------------------------
@@ -1301,8 +1301,8 @@ INSERT INTO `sys_notice_config` VALUES (5, '系统通知', 'SYSTEM', 'system', '
 DROP TABLE IF EXISTS `sys_notification`;
 CREATE TABLE `sys_notification`  (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '通知ID',
-  `receiver_id` bigint NOT NULL COMMENT '接收人ID',
-  `receiver_type` tinyint NULL DEFAULT 0 COMMENT '接收人类型: 0-门店 1-供应商 2-平台管理员',
+  `receiver_id` bigint NOT NULL COMMENT '接收人ID: 员工取 sys_user.id，供应商取 supplier_account.id，两类共用一段数值空间，须与 receiver_type 一起定位',
+  `receiver_type` tinyint NULL DEFAULT 0 COMMENT '接收人类型: 0-门店员工 1-供应商账号',
   `title` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '通知标题',
   `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '通知内容',
   `notify_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '通知类型',
@@ -1486,6 +1486,8 @@ CREATE TABLE `sys_user`  (
 -- Records of sys_user
 -- ----------------------------
 INSERT INTO `sys_user` VALUES (1, 'admin', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '超级管理员', '***', '***', 1, '0', '2026-05-30 15:44:54', '2026-06-15 10:01:46', 0);
+-- README 列出的员工端账号：小程序与管理后台同一套 sys_user，口令同为 123456
+INSERT INTO `sys_user` VALUES (2, 'store_bj_cy', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '张三', '***', '***', 3, '0', '2026-01-15 10:00:00', '2026-06-15 18:11:16', 0);
 INSERT INTO `sys_user` VALUES (4, 'test', '$2a$10$Bp1L2.m8qSsnmIywb5jDZuaQPJDHX.sKZg6IpN84dzRtktVOsc5Zi', '张三', '***', '***', 1, '0', '2026-06-15 18:03:29', '2026-06-15 18:03:29', 0);
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -1900,7 +1902,7 @@ SELECT '角色 1/2 的仓储菜单授权行数（应为 8）',
 --   4) 演示数据：待审核 / 已驳回 / 已作废三种状态，均不动库存
 --
 -- 约定：
---   - 出库为资产流出，单据先进待审核，总部审核通过才在同一事务里逐条扣库存并写流水。
+--   - 出库为资产流出，单据先进待审核，后台审核通过才在同一事务里逐条扣库存并写流水。
 --   - 作废只作用于待审核单（0→3）；已出库单据的反向冲销留给流水类型 14，本期只占位不写入。
 --   - 菜单不写死 ID，按 menu_code 幂等（uk_menu_code 唯一），避免与既有菜单号段冲突。
 --   - 唯一索引沿用本仓既有写法 (IF(deleted = 0, 0, NULL))，逻辑删除后不占用单号。
@@ -1944,7 +1946,7 @@ CREATE TABLE IF NOT EXISTS `wms_outbound_order` (
   `warehouse_id` bigint NOT NULL COMMENT '出库仓库ID（门店出库即出门店仓）',
   `store_id` bigint NOT NULL COMMENT '门店ID（冗余，便于门店端免联表查询）',
   `outbound_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '3' COMMENT '出库类型: 0-门店配送(调拨期预留) 1-采购退货 2-调拨出库(调拨期预留) 3-其他出库 4-报损出库 5-领用出库',
-  `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源单据类型: manual-总部代登记 store_submit-门店发起',
+  `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源单据类型: manual-后台代登记 store_submit-门店发起',
   `source_no` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '' COMMENT '来源单据编号，采购退货为采购单号',
   `order_id` bigint NULL DEFAULT NULL COMMENT '采购单ID（采购退货必填，用于超退校验）',
   `supplier_id` bigint NULL DEFAULT NULL COMMENT '供应商ID（采购退货回填）',
@@ -2047,7 +2049,7 @@ INSERT IGNORE INTO `sys_menu`
     (`parent_id`, `menu_name`, `menu_code`, `menu_type`, `module`, `icon`, `path`, `component`, `permission`,
      `sort_order`, `visible`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
 SELECT @wms_outbound_id, '发起出库', 'wms_outbound_create', 'button', NULL, NULL, NULL, NULL, 'wmsOutbound:create',
-       1, '1', '0', '出库单-总部代登记与门店发起', NOW(), NOW(), 0
+       1, '1', '0', '出库单-后台代登记与门店发起', NOW(), NOW(), 0
 FROM DUAL WHERE @wms_outbound_id IS NOT NULL;
 
 INSERT IGNORE INTO `sys_menu`
@@ -2092,10 +2094,11 @@ SET @demo_store_id = (SELECT v.store_id FROM `wms_inventory` v
     ORDER BY v.store_id, v.product_id LIMIT 1);
 SET @demo_warehouse_id = (SELECT w.id FROM `wms_warehouse` w
     WHERE w.deleted = 0 AND w.store_id = @demo_store_id LIMIT 1);
-SET @demo_store_account_id = (SELECT a.id FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_store_id ORDER BY a.id LIMIT 1);
-SET @demo_store_account_name = (SELECT IFNULL(a.contact_name, a.account) FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_store_id ORDER BY a.id LIMIT 1);
+SET @demo_operator_id = (SELECT u.id FROM `sys_user` u
+    JOIN `sys_role` r ON r.`id` = u.`role_id` AND r.`deleted` = 0 AND r.`role_code` = 'STORE_MGR'
+    WHERE u.deleted = 0 AND u.`status` = '0' ORDER BY u.id LIMIT 1);
+SET @demo_operator_name = (SELECT IFNULL(u.`real_name`, u.`username`) FROM `sys_user` u
+    WHERE u.id = @demo_operator_id);
 SET @demo_admin_id = (SELECT u.id FROM `sys_user` u WHERE u.deleted = 0 ORDER BY u.id LIMIT 1);
 SET @demo_admin_name = (SELECT IFNULL(u.real_name, u.username) FROM `sys_user` u
     WHERE u.deleted = 0 ORDER BY u.id LIMIT 1);
@@ -2116,7 +2119,7 @@ INSERT IGNORE INTO `wms_outbound_order`
      `evidence_images`, `remark`, `create_time`, `update_time`, `deleted`)
 SELECT 'OBDEMO20261119001', @demo_warehouse_id, @demo_store_id, '4', 'store_submit', '',
        NULL, NULL, '', 2.00, ROUND(IFNULL(p.reference_price, 0) * 2.00, 2), NULL, '0',
-       @demo_store_account_id, @demo_store_account_name, NULL, NULL, NULL, '',
+       @demo_operator_id, @demo_operator_name, NULL, NULL, NULL, '',
        NULL, '冷柜故障，叶菜类腐烂报损', NOW(), NOW(), 0
 FROM `product` p
 WHERE @demo_store_id IS NOT NULL AND @demo_warehouse_id IS NOT NULL AND p.deleted = 0 AND p.id = @demo_product_1;
@@ -2130,7 +2133,7 @@ FROM `wms_outbound_order` o
 JOIN `product` p ON p.deleted = 0 AND p.id = @demo_product_1
 WHERE o.deleted = 0 AND o.`outbound_no` = 'OBDEMO20261119001';
 
--- 4.2 待审核：总部代登记领用出库
+-- 4.2 待审核：后台代登记领用出库
 INSERT IGNORE INTO `wms_outbound_order`
     (`outbound_no`, `warehouse_id`, `store_id`, `outbound_type`, `source_type`, `source_no`,
      `order_id`, `supplier_id`, `supplier_name`, `total_qty`, `total_amount`, `outbound_time`, `status`,
@@ -2152,7 +2155,7 @@ FROM `wms_outbound_order` o
 JOIN `product` p ON p.deleted = 0 AND p.id = @demo_product_2
 WHERE o.deleted = 0 AND o.`outbound_no` = 'OBDEMO20261119002';
 
--- 4.3 已驳回：门店发起其他出库，总部驳回并留审核意见
+-- 4.3 已驳回：门店发起其他出库，后台驳回并留审核意见
 INSERT IGNORE INTO `wms_outbound_order`
     (`outbound_no`, `warehouse_id`, `store_id`, `outbound_type`, `source_type`, `source_no`,
      `order_id`, `supplier_id`, `supplier_name`, `total_qty`, `total_amount`, `outbound_time`, `status`,
@@ -2160,7 +2163,7 @@ INSERT IGNORE INTO `wms_outbound_order`
      `evidence_images`, `remark`, `create_time`, `update_time`, `deleted`)
 SELECT 'OBDEMO20261119003', @demo_warehouse_id, @demo_store_id, '3', 'store_submit', '',
        NULL, NULL, '', 5.00, ROUND(IFNULL(p.reference_price, 0) * 5.00, 2), NULL, '2',
-       @demo_store_account_id, @demo_store_account_name, @demo_admin_id, @demo_admin_name, NOW(),
+       @demo_operator_id, @demo_operator_name, @demo_admin_id, @demo_admin_name, NOW(),
        '出库数量与现场盘点不符，请核实后重新提交',
        NULL, '门店赠品出库', NOW(), NOW(), 0
 FROM `product` p
@@ -2175,7 +2178,7 @@ FROM `wms_outbound_order` o
 JOIN `product` p ON p.deleted = 0 AND p.id = @demo_product_1
 WHERE o.deleted = 0 AND o.`outbound_no` = 'OBDEMO20261119003';
 
--- 4.4 已作废：总部代登记报损后作废，未产生库存变动
+-- 4.4 已作废：后台代登记报损后作废，未产生库存变动
 INSERT IGNORE INTO `wms_outbound_order`
     (`outbound_no`, `warehouse_id`, `store_id`, `outbound_type`, `source_type`, `source_no`,
      `order_id`, `supplier_id`, `supplier_name`, `total_qty`, `total_amount`, `outbound_time`, `status`,
@@ -2245,7 +2248,7 @@ SELECT (SELECT COUNT(*) FROM `wms_outbound_order` WHERE deleted = 0 AND `outboun
 --   4) 演示数据：待审核 / 已生效 / 已驳回 / 已作废四种状态各一张
 --
 -- 约定：
---   - 盘点差异直接改账，单据先进待审核，总部审核通过才在同一事务里按库存行重算差异、改数量、写流水。
+--   - 盘点差异直接改账，单据先进待审核，后台审核通过才在同一事务里按库存行重算差异、改数量、写流水。
 --   - 审核以库存行的实时数量为准重算差异，登记时的账面快照只作展示，否则提交到审核之间的出入库会让改账结果偏离实盘。
 --   - 本期只开放抽盘（stocktake_type = 1）：全盘会把漏盘的商品按 0 计入盘亏，风险大于收益。
 --   - 作废只作用于待审核单（0→3）；已生效单据的差异留给重新盘点冲回，不反向删除流水。
@@ -2301,7 +2304,7 @@ CREATE TABLE IF NOT EXISTS `wms_stocktake_order` (
   `warehouse_id` bigint NOT NULL COMMENT '盘点仓库ID（门店盘点即盘门店仓）',
   `store_id` bigint NOT NULL COMMENT '门店ID（冗余，便于门店端免联表查询）',
   `stocktake_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '1' COMMENT '盘点类型: 0-全盘(预留，漏盘会被当盘亏) 1-抽盘，本期只开放 1',
-  `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源: manual-总部代登记 store_submit-门店发起',
+  `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源: manual-后台代登记 store_submit-门店发起',
   `total_items` int NOT NULL DEFAULT 0 COMMENT '盘点商品项数',
   `diff_items` int NOT NULL DEFAULT 0 COMMENT '有差异的商品项数（审核生效时按实时库存重算回写）',
   `profit_amount` decimal(12, 2) NOT NULL DEFAULT 0.00 COMMENT '盘盈金额合计',
@@ -2401,7 +2404,7 @@ INSERT IGNORE INTO `sys_menu`
     (`parent_id`, `menu_name`, `menu_code`, `menu_type`, `module`, `icon`, `path`, `component`, `permission`,
      `sort_order`, `visible`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
 SELECT @wms_stocktake_id, '发起盘点', 'wms_stocktake_create', 'button', NULL, NULL, NULL, NULL, 'wmsStocktake:create',
-       1, '1', '0', '盘点单-总部代登记与门店发起', NOW(), NOW(), 0
+       1, '1', '0', '盘点单-后台代登记与门店发起', NOW(), NOW(), 0
 FROM DUAL WHERE @wms_stocktake_id IS NOT NULL;
 
 INSERT IGNORE INTO `sys_menu`
@@ -2448,10 +2451,11 @@ SET @demo_store_id = (SELECT v.store_id FROM `wms_inventory` v
     ORDER BY v.store_id, v.product_id LIMIT 1);
 SET @demo_warehouse_id = (SELECT w.id FROM `wms_warehouse` w
     WHERE w.deleted = 0 AND w.store_id = @demo_store_id LIMIT 1);
-SET @demo_store_account_id = (SELECT a.id FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_store_id ORDER BY a.id LIMIT 1);
-SET @demo_store_account_name = (SELECT IFNULL(a.contact_name, a.account) FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_store_id ORDER BY a.id LIMIT 1);
+SET @demo_operator_id = (SELECT u.id FROM `sys_user` u
+    JOIN `sys_role` r ON r.`id` = u.`role_id` AND r.`deleted` = 0 AND r.`role_code` = 'STORE_MGR'
+    WHERE u.deleted = 0 AND u.`status` = '0' ORDER BY u.id LIMIT 1);
+SET @demo_operator_name = (SELECT IFNULL(u.`real_name`, u.`username`) FROM `sys_user` u
+    WHERE u.id = @demo_operator_id);
 SET @demo_admin_id = (SELECT u.id FROM `sys_user` u WHERE u.deleted = 0 ORDER BY u.id LIMIT 1);
 SET @demo_admin_name = (SELECT IFNULL(u.real_name, u.username) FROM `sys_user` u
     WHERE u.deleted = 0 ORDER BY u.id LIMIT 1);
@@ -2484,7 +2488,7 @@ SELECT 'PDDEMO20261121001', @demo_warehouse_id, @demo_store_id, '1', 'store_subm
        ROUND(IFNULL(@profit_price, 0) * 1.00, 2), ROUND(IFNULL(@loss_price, 0) * 1.00, 2),
        ROUND(IFNULL(@profit_price, 0) * 1.00, 2) - ROUND(IFNULL(@loss_price, 0) * 1.00, 2),
        CURDATE(), NULL, '0',
-       @demo_store_account_id, @demo_store_account_name, NULL, NULL, NULL, '',
+       @demo_operator_id, @demo_operator_name, NULL, NULL, NULL, '',
        '货架抽检，陈列与账存有出入', NOW(), NOW(), 0
 FROM DUAL WHERE @demo_warehouse_id IS NOT NULL AND @loss_product_id IS NOT NULL AND @profit_product_id IS NOT NULL;
 
@@ -2510,7 +2514,7 @@ JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_warehouse_id 
 WHERE o.deleted = 0 AND o.`stocktake_no` = 'PDDEMO20261121001'
   AND NOT EXISTS (SELECT 1 FROM `wms_stocktake_item` i WHERE i.deleted = 0 AND i.stocktake_id = o.id AND i.product_id = @loss_product_id);
 
--- 4.2 已生效：门店抽盘、总部审核通过，盘盈 +2 盘亏 -1，同步改库存并补流水
+-- 4.2 已生效：门店抽盘、后台审核通过，盘盈 +2 盘亏 -1，同步改库存并补流水
 INSERT IGNORE INTO `wms_stocktake_order`
     (`stocktake_no`, `warehouse_id`, `store_id`, `stocktake_type`, `source_type`, `total_items`, `diff_items`,
      `profit_amount`, `loss_amount`, `diff_amount`, `check_date`, `effective_time`, `status`,
@@ -2520,7 +2524,7 @@ SELECT 'PDDEMO20261121002', @demo_warehouse_id, @demo_store_id, '1', 'store_subm
        ROUND(IFNULL(@profit_price, 0) * 2.00, 2), ROUND(IFNULL(@loss_price, 0) * 1.00, 2),
        ROUND(IFNULL(@profit_price, 0) * 2.00, 2) - ROUND(IFNULL(@loss_price, 0) * 1.00, 2),
        CURDATE(), NOW(), '1',
-       @demo_store_account_id, @demo_store_account_name, @demo_admin_id, @demo_admin_name, NOW(), '',
+       @demo_operator_id, @demo_operator_name, @demo_admin_id, @demo_admin_name, NOW(), '',
        '月度抽盘差异已调账', NOW(), NOW(), 0
 FROM DUAL WHERE @demo_warehouse_id IS NOT NULL AND @loss_product_id IS NOT NULL AND @profit_product_id IS NOT NULL;
 
@@ -2562,6 +2566,9 @@ SELECT v.warehouse_id, v.store_id, v.product_id, IFNULL(v.product_code, ''), IFN
 FROM `wms_stocktake_order` o
 JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_warehouse_id AND v.product_id = @profit_product_id
 WHERE o.deleted = 0 AND o.`stocktake_no` = 'PDDEMO20261121002' AND @profit_book_qty IS NOT NULL
+  -- 流水与下面的改账共用同一个账面快照判定：只在库存行仍停在 book_qty 时落流水，
+  -- 否则重导到被改过的行上会写出流水却推不动数量，直接破坏「数量 = 流水累计」
+  AND v.quantity = @profit_book_qty
   AND NOT EXISTS (SELECT 1 FROM `wms_inventory_log` l WHERE l.deleted = 0 AND l.source_type = 'wms_stocktake_order'
                                                     AND l.source_no = 'PDDEMO20261121002' AND l.product_id = @profit_product_id);
 
@@ -2585,6 +2592,7 @@ SELECT v.warehouse_id, v.store_id, v.product_id, IFNULL(v.product_code, ''), IFN
 FROM `wms_stocktake_order` o
 JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_warehouse_id AND v.product_id = @loss_product_id
 WHERE o.deleted = 0 AND o.`stocktake_no` = 'PDDEMO20261121002' AND @loss_book_qty IS NOT NULL
+  AND v.quantity = @loss_book_qty
   AND NOT EXISTS (SELECT 1 FROM `wms_inventory_log` l WHERE l.deleted = 0 AND l.source_type = 'wms_stocktake_order'
                                                     AND l.source_no = 'PDDEMO20261121002' AND l.product_id = @loss_product_id);
 
@@ -2595,7 +2603,7 @@ SET v.quantity = i.actual_qty, v.version = v.version + 1, v.update_time = NOW()
 WHERE v.deleted = 0 AND v.warehouse_id = o.warehouse_id AND v.product_id = @loss_product_id
   AND v.quantity = i.book_qty;
 
--- 4.3 已驳回：门店抽盘 1 行，总部驳回并留审核意见，库存不动
+-- 4.3 已驳回：门店抽盘 1 行，后台驳回并留审核意见，库存不动
 INSERT IGNORE INTO `wms_stocktake_order`
     (`stocktake_no`, `warehouse_id`, `store_id`, `stocktake_type`, `source_type`, `total_items`, `diff_items`,
      `profit_amount`, `loss_amount`, `diff_amount`, `check_date`, `effective_time`, `status`,
@@ -2604,7 +2612,7 @@ INSERT IGNORE INTO `wms_stocktake_order`
 SELECT 'PDDEMO20261121003', @demo_warehouse_id, @demo_store_id, '1', 'store_submit', 1, 1,
        0.00, ROUND(IFNULL(@loss_price, 0) * 1.00, 2), -ROUND(IFNULL(@loss_price, 0) * 1.00, 2),
        CURDATE(), NULL, '2',
-       @demo_store_account_id, @demo_store_account_name, @demo_admin_id, @demo_admin_name, NOW(),
+       @demo_operator_id, @demo_operator_name, @demo_admin_id, @demo_admin_name, NOW(),
        '实盘数量与出入库单不符，请复核后重新发起', '差异原因待查', NOW(), NOW(), 0
 FROM DUAL WHERE @demo_warehouse_id IS NOT NULL AND @loss_product_id IS NOT NULL;
 
@@ -2619,7 +2627,7 @@ JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_warehouse_id 
 WHERE o.deleted = 0 AND o.`stocktake_no` = 'PDDEMO20261121003'
   AND NOT EXISTS (SELECT 1 FROM `wms_stocktake_item` i WHERE i.deleted = 0 AND i.stocktake_id = o.id AND i.product_id = @loss_product_id);
 
--- 4.4 已作废：总部代登记后作废，未产生库存变动
+-- 4.4 已作废：后台代登记后作废，未产生库存变动
 INSERT IGNORE INTO `wms_stocktake_order`
     (`stocktake_no`, `warehouse_id`, `store_id`, `stocktake_type`, `source_type`, `total_items`, `diff_items`,
      `profit_amount`, `loss_amount`, `diff_amount`, `check_date`, `effective_time`, `status`,
@@ -2706,7 +2714,6 @@ WHERE o.deleted = 0 AND o.`stocktake_no` = 'PDDEMO20261121002';
 --   2) 列注释：locked_qty 由「恒为 0」改为调拨在途占用；入库单状态补 0-待收货；
 --      流水/出库单来源补 wms_transfer_order
 --   3) 管理端「调拨单」菜单与 wmsTransfer:* 动作码，授权超级管理员与采购运营
---   4) 演示数据：待审核 / 待收货（在途）/ 已驳回 / 已作废 各一张
 --
 -- 约定：
 --   - 审核即成对入账：同一事务内调出店 quantity-q 写流水 9，调入店 quantity+q 且
@@ -2716,9 +2723,8 @@ WHERE o.deleted = 0 AND o.`stocktake_no` = 'PDDEMO20261121002';
 --     入库单（类型 4-调拨入库，状态 0-待收货）；不开放手工登记 0/2 类型出库单。
 --   - 作废只作用于待审核（0→4）；在途与已完成单据不反向冲销，异常请走盘点差异。
 --   - 菜单不写死 ID，按 menu_code 幂等（uk_menu_code 唯一）。
---   - 演示数据里「待收货」那张会真实产生调出/调入两侧流水与在途占用，
---     保证「库存行数量 = 该仓库该商品流水累计」这条不变量不被种子破坏；
---     整段演示数据放在一个事务里，失败即整体回滚。
+--   - 不种演示数据：单店只有一家门店，调拨没有调入方，第 3 节的菜单与授权由文末
+--     「单店版」段一并退役，两张表与流水类型保留给历史数据读取
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -2763,7 +2769,7 @@ CREATE TABLE IF NOT EXISTS `wms_transfer_order` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '调拨单ID',
   `transfer_no` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '调拨单号',
   `transfer_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '2' COMMENT '调拨类型: 0-门店配送 2-调拨出库（沿用出库类型码值）',
-  `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源: manual-总部代登记 store_submit-门店发起',
+  `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源: manual-后台代登记 store_submit-门店发起',
   `from_store_id` bigint NOT NULL COMMENT '调出门店ID',
   `from_warehouse_id` bigint NOT NULL COMMENT '调出门店仓ID',
   `to_store_id` bigint NOT NULL COMMENT '调入门店ID',
@@ -2832,7 +2838,7 @@ ALTER TABLE `wms_inventory_log`
 
 ALTER TABLE `wms_outbound_order`
   MODIFY COLUMN `outbound_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '3' COMMENT '出库类型: 0-门店配送 1-采购退货 2-调拨出库 3-其他出库 4-报损出库 5-领用出库；0/2 由调拨单审核生成',
-  MODIFY COLUMN `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源单据类型: manual-总部代登记 store_submit-门店发起 wms_transfer_order-调拨单自动生成';
+  MODIFY COLUMN `source_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源单据类型: manual-后台代登记 store_submit-门店发起 wms_transfer_order-调拨单自动生成';
 
 -- ------------------------------------------------------------
 -- 3) 管理端菜单与动作码（调拨单页面 + 3 个按钮权限）
@@ -2875,7 +2881,7 @@ INSERT IGNORE INTO `sys_menu`
     (`parent_id`, `menu_name`, `menu_code`, `menu_type`, `module`, `icon`, `path`, `component`, `permission`,
      `sort_order`, `visible`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
 SELECT @wms_transfer_id, '新建调拨单', 'wms_transfer_create', 'button', NULL, NULL, NULL, NULL, 'wmsTransfer:create',
-       1, '1', '0', '调拨单-总部代登记与门店发起', NOW(), NOW(), 0
+       1, '1', '0', '调拨单-后台代登记与门店发起', NOW(), NOW(), 0
 FROM DUAL WHERE @wms_transfer_id IS NOT NULL;
 
 INSERT IGNORE INTO `sys_menu`
@@ -2908,295 +2914,7 @@ WHERE m.deleted = 0
 ORDER BY m.menu_type DESC, m.sort_order;
 
 -- ------------------------------------------------------------
--- 4) 演示数据
---    调出店取有 quantity>=2 在库商品的门店，调入店取另一家启用门店；
---    四张单覆盖 待审核 / 待收货 / 已驳回 / 已作废，只有「待收货」那张动库存。
---    待收货单：调出 -1、调入 +1 并锁定 1（在途），出库单已出库、入库单待收货；
---    调入店确认收货后解锁，即变成已完成，可作为收货链的现场验证数据。
---    整段放在事务里，重复执行按单号与流水守卫跳过，不会把库存改两遍。
--- ------------------------------------------------------------
-SET @demo_from_store_id = (SELECT v.store_id FROM `wms_inventory` v
-    JOIN `store` s ON s.deleted = 0 AND s.id = v.store_id AND s.status = '0'
-    WHERE v.deleted = 0 AND v.quantity >= 2
-    ORDER BY v.store_id, v.product_id LIMIT 1);
-SET @demo_from_warehouse_id = (SELECT w.id FROM `wms_warehouse` w
-    WHERE w.deleted = 0 AND w.store_id = @demo_from_store_id LIMIT 1);
-SET @demo_product_id = (SELECT v.product_id FROM `wms_inventory` v
-    WHERE v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.quantity >= 2
-    ORDER BY v.product_id LIMIT 1);
-SET @demo_from_qty = (SELECT v.quantity FROM `wms_inventory` v
-    WHERE v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id LIMIT 1);
--- 调拨明细的 book_qty 记录登记时可用量，与运行时 buildItems 口径一致
-SET @demo_from_available_qty = (SELECT v.quantity - v.locked_qty FROM `wms_inventory` v
-    WHERE v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id LIMIT 1);
-SET @demo_to_store_id = (SELECT s.id FROM `store` s
-    WHERE s.deleted = 0 AND s.status = '0' AND s.id <> IFNULL(@demo_from_store_id, 0)
-    ORDER BY s.id LIMIT 1);
-SET @demo_price = (SELECT p.reference_price FROM `product` p
-    WHERE p.deleted = 0 AND p.id = @demo_product_id);
-SET @demo_store_account_id = (SELECT a.id FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_from_store_id ORDER BY a.id LIMIT 1);
-SET @demo_store_account_name = (SELECT IFNULL(a.contact_name, a.account) FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_from_store_id ORDER BY a.id LIMIT 1);
-SET @demo_admin_id = (SELECT u.id FROM `sys_user` u WHERE u.deleted = 0 ORDER BY u.id LIMIT 1);
-SET @demo_admin_name = (SELECT IFNULL(u.real_name, u.username) FROM `sys_user` u
-    WHERE u.deleted = 0 ORDER BY u.id LIMIT 1);
-
--- 调入店可能还没开通门店仓，按 ensureWarehouse 的规则补建，保证演示单两侧都有仓库
-INSERT INTO `wms_warehouse`
-    (`warehouse_code`, `warehouse_name`, `warehouse_type`, `store_id`, `address`,
-     `contact_name`, `contact_phone`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT CONCAT('SW', s.store_code), CONCAT(s.store_name, '门店仓'), '0', s.id, IFNULL(s.address, ''),
-       IFNULL(s.contact_name, ''), IFNULL(s.contact_phone, ''), s.status, '门店收货自动入库的目标仓库', NOW(), NOW(), 0
-FROM `store` s
-WHERE s.deleted = 0 AND s.id = @demo_to_store_id
-  AND NOT EXISTS (SELECT 1 FROM `wms_warehouse` w WHERE w.deleted = 0 AND w.store_id = s.id);
-
-SET @demo_to_warehouse_id = (SELECT w.id FROM `wms_warehouse` w
-    WHERE w.deleted = 0 AND w.store_id = @demo_to_store_id LIMIT 1);
-
--- 调入仓可能没有该商品库存行，先补一条空行；在途数量随后落在这一行上
-INSERT INTO `wms_inventory`
-    (`warehouse_id`, `store_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
-     `quantity`, `locked_qty`, `unit_cost`, `version`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT @demo_to_warehouse_id, @demo_to_store_id, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''),
-       IFNULL(v.specification, ''), IFNULL(v.unit, ''), 0, 0, 0, 0, '', NOW(), NOW(), 0
-FROM `wms_inventory` v
-WHERE v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-  AND @demo_to_warehouse_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM `wms_inventory` t
-                  WHERE t.deleted = 0 AND t.warehouse_id = @demo_to_warehouse_id AND t.product_id = v.product_id);
-
-SET @demo_to_book_qty = (SELECT v.quantity FROM `wms_inventory` v
-    WHERE v.deleted = 0 AND v.warehouse_id = @demo_to_warehouse_id AND v.product_id = @demo_product_id LIMIT 1);
--- 空行补建失败（例如调入仓不存在）时按 0 计，演示段末尾的自检会提示
-SET @demo_to_book_qty = IFNULL(@demo_to_book_qty, 0);
-
-START TRANSACTION;
-
--- 4.1 待审核：总部代登记，审核前不动库存
-INSERT IGNORE INTO `wms_transfer_order`
-    (`transfer_no`, `transfer_type`, `source_type`, `from_store_id`, `from_warehouse_id`, `to_store_id`, `to_warehouse_id`,
-     `total_items`, `total_qty`, `total_amount`, `status`,
-     `outbound_id`, `outbound_no`, `inbound_id`, `inbound_no`, `transfer_time`, `receive_time`,
-     `operator_id`, `operator_name`, `audit_id`, `audit_name`, `audit_time`, `audit_remark`,
-     `receive_operator_id`, `receive_operator_name`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT 'TRDEMO20261123001', '2', 'manual', @demo_from_store_id, @demo_from_warehouse_id, @demo_to_store_id, @demo_to_warehouse_id,
-       1, 1.00, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '0',
-       NULL, '', NULL, '', NULL, NULL,
-       @demo_admin_id, @demo_admin_name, NULL, NULL, NULL, '',
-       NULL, '', '邻店缺货，拟调拨应急', NOW(), NOW(), 0
-FROM DUAL WHERE @demo_from_store_id IS NOT NULL AND @demo_to_store_id IS NOT NULL AND @demo_product_id IS NOT NULL;
-
-INSERT IGNORE INTO `wms_transfer_item`
-    (`transfer_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
-     `book_qty`, `transfer_qty`, `unit_price`, `amount`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT o.id, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.specification, ''), IFNULL(v.unit, ''),
-       @demo_from_available_qty, 1.00, @demo_price, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '', NOW(), NOW(), 0
-FROM `wms_transfer_order` o
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-WHERE o.deleted = 0 AND o.`transfer_no` = 'TRDEMO20261123001'
-  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_item` i WHERE i.deleted = 0 AND i.transfer_id = o.id AND i.product_id = v.product_id);
-
--- 4.2 待收货：已审核，调出 -1、调入 +1 并在途锁定 1，出库单已出库、入库单待收货
---     可用量快照取自 4.2 改账前的库存行；重跑时库存已变，但流水守卫会跳过改账
-INSERT IGNORE INTO `wms_transfer_order`
-    (`transfer_no`, `transfer_type`, `source_type`, `from_store_id`, `from_warehouse_id`, `to_store_id`, `to_warehouse_id`,
-     `total_items`, `total_qty`, `total_amount`, `status`,
-     `outbound_id`, `outbound_no`, `inbound_id`, `inbound_no`, `transfer_time`, `receive_time`,
-     `operator_id`, `operator_name`, `audit_id`, `audit_name`, `audit_time`, `audit_remark`,
-     `receive_operator_id`, `receive_operator_name`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT 'TRDEMO20261123002', '2', 'store_submit', @demo_from_store_id, @demo_from_warehouse_id, @demo_to_store_id, @demo_to_warehouse_id,
-       1, 1.00, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '1',
-       NULL, '', NULL, '', NOW(), NULL,
-       @demo_store_account_id, @demo_store_account_name, @demo_admin_id, @demo_admin_name, NOW(), '',
-       NULL, '', '门店间调拨，待调入店确认收货', NOW(), NOW(), 0
-FROM DUAL WHERE @demo_from_store_id IS NOT NULL AND @demo_to_store_id IS NOT NULL AND @demo_product_id IS NOT NULL;
-
-INSERT IGNORE INTO `wms_transfer_item`
-    (`transfer_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
-     `book_qty`, `transfer_qty`, `unit_price`, `amount`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT o.id, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.specification, ''), IFNULL(v.unit, ''),
-       @demo_from_available_qty, 1.00, @demo_price, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '', NOW(), NOW(), 0
-FROM `wms_transfer_order` o
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-WHERE o.deleted = 0 AND o.`transfer_no` = 'TRDEMO20261123002'
-  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_item` i WHERE i.deleted = 0 AND i.transfer_id = o.id AND i.product_id = v.product_id);
-
--- 调出出库单（类型 2-调拨出库，已出库）
-INSERT IGNORE INTO `wms_outbound_order`
-    (`outbound_no`, `warehouse_id`, `store_id`, `outbound_type`, `source_type`, `source_no`,
-     `order_id`, `supplier_id`, `supplier_name`, `total_qty`, `total_amount`, `outbound_time`, `status`,
-     `operator_id`, `operator_name`, `audit_id`, `audit_name`, `audit_time`, `audit_remark`,
-     `evidence_images`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT 'OBDEMO20261123001', @demo_from_warehouse_id, @demo_from_store_id, '2', 'wms_transfer_order', 'TRDEMO20261123002',
-       NULL, NULL, '', 1.00, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), NOW(), '1',
-       @demo_store_account_id, @demo_store_account_name, @demo_admin_id, @demo_admin_name, NOW(), '调拨审核自动生成',
-       '', '门店调拨出库', NOW(), NOW(), 0
-FROM DUAL WHERE @demo_from_store_id IS NOT NULL AND @demo_product_id IS NOT NULL;
-
-INSERT IGNORE INTO `wms_outbound_item`
-    (`outbound_id`, `order_item_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
-     `outbound_qty`, `unit_price`, `amount`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT o.id, NULL, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.specification, ''), IFNULL(v.unit, ''),
-       1.00, @demo_price, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '', NOW(), NOW(), 0
-FROM `wms_outbound_order` o
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-WHERE o.deleted = 0 AND o.`outbound_no` = 'OBDEMO20261123001'
-  AND NOT EXISTS (SELECT 1 FROM `wms_outbound_item` i WHERE i.deleted = 0 AND i.outbound_id = o.id AND i.product_id = v.product_id);
-
--- 调入入库单（类型 4-调拨入库，待收货）
-INSERT IGNORE INTO `wms_inbound_order`
-    (`inbound_no`, `warehouse_id`, `store_id`, `inbound_type`, `source_type`, `source_id`, `source_no`,
-     `order_id`, `supplier_id`, `supplier_name`, `total_qty`, `total_amount`, `inbound_time`, `status`,
-     `operator_id`, `operator_name`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT 'INDEMO20261123001', @demo_to_warehouse_id, @demo_to_store_id, '4', 'wms_transfer_order', t.id, t.transfer_no,
-       NULL, NULL, '', 1.00, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), NULL, '0',
-       @demo_admin_id, @demo_admin_name, '门店调拨待收货', NOW(), NOW(), 0
-FROM `wms_transfer_order` t
-WHERE t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002' AND @demo_to_warehouse_id IS NOT NULL;
-
-INSERT IGNORE INTO `wms_inbound_item`
-    (`inbound_id`, `receiving_item_id`, `order_item_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
-     `expected_qty`, `received_qty`, `qualified_qty`, `damaged_qty`, `shortage_qty`,
-     `unit_price`, `amount`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT b.id, NULL, NULL, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.specification, ''), IFNULL(v.unit, ''),
-       1.00, 1.00, 1.00, 0.00, 0.00, @demo_price, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '', NOW(), NOW(), 0
-FROM `wms_inbound_order` b
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-WHERE b.deleted = 0 AND b.`inbound_no` = 'INDEMO20261123001'
-  AND NOT EXISTS (SELECT 1 FROM `wms_inbound_item` i WHERE i.deleted = 0 AND i.inbound_id = b.id AND i.product_id = v.product_id);
-
--- 出库扣减（change_type 9）：调出仓 -1
--- 必须连上演示单本体：单店部署没有第二家门店时 4.2 的单据不生成，
--- 只挂流水守卫会让库存先减一刀却写不出对应的出库流水
-UPDATE `wms_inventory` v
-JOIN `wms_transfer_order` t ON t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002'
-SET v.quantity = v.quantity - 1.00, v.version = v.version + 1, v.update_time = NOW()
-WHERE v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-  AND v.quantity >= 1
-  AND NOT EXISTS (SELECT 1 FROM `wms_inventory_log` l
-                  WHERE l.deleted = 0 AND l.source_type = 'wms_transfer_order'
-                    AND l.source_no = 'TRDEMO20261123002' AND l.product_id = v.product_id);
-
--- 调入入账（change_type 4）并锁定在途：调入仓 +1、locked_qty +1
-UPDATE `wms_inventory` v
-JOIN `wms_transfer_order` t ON t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002'
-SET v.quantity = v.quantity + 1.00, v.locked_qty = v.locked_qty + 1.00,
-    v.version = v.version + 1, v.update_time = NOW()
-WHERE v.deleted = 0 AND v.warehouse_id = @demo_to_warehouse_id AND v.product_id = @demo_product_id
-  AND NOT EXISTS (SELECT 1 FROM `wms_inventory_log` l
-                  WHERE l.deleted = 0 AND l.source_type = 'wms_transfer_order'
-                    AND l.source_no = 'TRDEMO20261123002' AND l.product_id = v.product_id);
-
-INSERT IGNORE INTO `wms_inventory_log`
-    (`warehouse_id`, `store_id`, `product_id`, `product_code`, `product_name`, `unit`,
-     `change_type`, `change_qty`, `before_qty`, `after_qty`, `source_type`, `source_id`, `source_no`,
-     `operator_id`, `operator_name`, `operate_time`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT @demo_from_warehouse_id, @demo_from_store_id, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.unit, ''),
-       '9', -1.00, @demo_from_qty, @demo_from_qty - 1.00, 'wms_transfer_order', t.id, t.transfer_no,
-       @demo_admin_id, @demo_admin_name, t.transfer_time, '调拨出库', NOW(), NOW(), 0
-FROM `wms_transfer_order` t
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-WHERE t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002' AND @demo_from_qty IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM `wms_inventory_log` l
-                  WHERE l.deleted = 0 AND l.source_type = 'wms_transfer_order'
-                    AND l.source_no = 'TRDEMO20261123002' AND l.product_id = @demo_product_id AND l.change_type = '9');
-
-INSERT IGNORE INTO `wms_inventory_log`
-    (`warehouse_id`, `store_id`, `product_id`, `product_code`, `product_name`, `unit`,
-     `change_type`, `change_qty`, `before_qty`, `after_qty`, `source_type`, `source_id`, `source_no`,
-     `operator_id`, `operator_name`, `operate_time`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT @demo_to_warehouse_id, @demo_to_store_id, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.unit, ''),
-       '4', 1.00, @demo_to_book_qty, @demo_to_book_qty + 1.00, 'wms_transfer_order', t.id, t.transfer_no,
-       @demo_admin_id, @demo_admin_name, t.transfer_time, '调拨入库（在途）', NOW(), NOW(), 0
-FROM `wms_transfer_order` t
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_to_warehouse_id AND v.product_id = @demo_product_id
-WHERE t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002'
-  AND NOT EXISTS (SELECT 1 FROM `wms_inventory_log` l
-                  WHERE l.deleted = 0 AND l.source_type = 'wms_transfer_order'
-                    AND l.source_no = 'TRDEMO20261123002' AND l.product_id = @demo_product_id AND l.change_type = '4');
-
--- 回填调拨单与两张凭证的关联
-UPDATE `wms_transfer_order` t
-JOIN `wms_outbound_order` o ON o.deleted = 0 AND o.`outbound_no` = 'OBDEMO20261123001'
-JOIN `wms_inbound_order` b ON b.deleted = 0 AND b.`inbound_no` = 'INDEMO20261123001'
-SET t.outbound_id = o.id, t.outbound_no = o.outbound_no, t.inbound_id = b.id, t.inbound_no = b.inbound_no,
-    t.update_time = NOW()
-WHERE t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002';
-
--- 4.3 已驳回：门店发起，总部驳回并留审核意见，库存不动
-INSERT IGNORE INTO `wms_transfer_order`
-    (`transfer_no`, `transfer_type`, `source_type`, `from_store_id`, `from_warehouse_id`, `to_store_id`, `to_warehouse_id`,
-     `total_items`, `total_qty`, `total_amount`, `status`,
-     `outbound_id`, `outbound_no`, `inbound_id`, `inbound_no`, `transfer_time`, `receive_time`,
-     `operator_id`, `operator_name`, `audit_id`, `audit_name`, `audit_time`, `audit_remark`,
-     `receive_operator_id`, `receive_operator_name`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT 'TRDEMO20261123003', '2', 'store_submit', @demo_from_store_id, @demo_from_warehouse_id, @demo_to_store_id, @demo_to_warehouse_id,
-       1, 1.00, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '3',
-       NULL, '', NULL, '', NULL, NULL,
-       @demo_store_account_id, @demo_store_account_name, @demo_admin_id, @demo_admin_name, NOW(),
-       '调出店库存需先保障本店销售，暂不调拨',
-       NULL, '', '邻店调拨申请', NOW(), NOW(), 0
-FROM DUAL WHERE @demo_from_store_id IS NOT NULL AND @demo_to_store_id IS NOT NULL AND @demo_product_id IS NOT NULL;
-
-INSERT IGNORE INTO `wms_transfer_item`
-    (`transfer_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
-     `book_qty`, `transfer_qty`, `unit_price`, `amount`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT o.id, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.specification, ''), IFNULL(v.unit, ''),
-       @demo_from_available_qty, 1.00, @demo_price, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '', NOW(), NOW(), 0
-FROM `wms_transfer_order` o
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-WHERE o.deleted = 0 AND o.`transfer_no` = 'TRDEMO20261123003'
-  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_item` i WHERE i.deleted = 0 AND i.transfer_id = o.id AND i.product_id = v.product_id);
-
--- 4.4 已作废：总部代登记后作废，未产生库存变动
-INSERT IGNORE INTO `wms_transfer_order`
-    (`transfer_no`, `transfer_type`, `source_type`, `from_store_id`, `from_warehouse_id`, `to_store_id`, `to_warehouse_id`,
-     `total_items`, `total_qty`, `total_amount`, `status`,
-     `outbound_id`, `outbound_no`, `inbound_id`, `inbound_no`, `transfer_time`, `receive_time`,
-     `operator_id`, `operator_name`, `audit_id`, `audit_name`, `audit_time`, `audit_remark`,
-     `receive_operator_id`, `receive_operator_name`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT 'TRDEMO20261123004', '0', 'manual', @demo_from_store_id, @demo_from_warehouse_id, @demo_to_store_id, @demo_to_warehouse_id,
-       1, 1.00, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '4',
-       NULL, '', NULL, '', NULL, NULL,
-       @demo_admin_id, @demo_admin_name, NULL, NULL, NULL, '',
-       NULL, '', '重复登记，作废处理', NOW(), NOW(), 0
-FROM DUAL WHERE @demo_from_store_id IS NOT NULL AND @demo_to_store_id IS NOT NULL AND @demo_product_id IS NOT NULL;
-
-INSERT IGNORE INTO `wms_transfer_item`
-    (`transfer_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
-     `book_qty`, `transfer_qty`, `unit_price`, `amount`, `remark`, `create_time`, `update_time`, `deleted`)
-SELECT o.id, v.product_id, IFNULL(v.product_code, ''), IFNULL(v.product_name, ''), IFNULL(v.specification, ''), IFNULL(v.unit, ''),
-       @demo_from_available_qty, 1.00, @demo_price, ROUND(IFNULL(@demo_price, 0) * 1.00, 2), '', NOW(), NOW(), 0
-FROM `wms_transfer_order` o
-JOIN `wms_inventory` v ON v.deleted = 0 AND v.warehouse_id = @demo_from_warehouse_id AND v.product_id = @demo_product_id
-WHERE o.deleted = 0 AND o.`transfer_no` = 'TRDEMO20261123004'
-  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_item` i WHERE i.deleted = 0 AND i.transfer_id = o.id AND i.product_id = v.product_id);
-
-COMMIT;
-
--- 演示数据自检：0 条不是失败，只说明库里没有满足条件的门店或在库商品
-SELECT (SELECT COUNT(*) FROM `wms_transfer_order` WHERE deleted = 0 AND `transfer_no` LIKE 'TRDEMO%') AS demo_orders,
-       (SELECT COUNT(*) FROM `wms_inventory_log` WHERE deleted = 0 AND source_type = 'wms_transfer_order') AS transfer_logs,
-       IF(@demo_from_store_id IS NULL,
-          'SKIPPED：没有 quantity>=2 的在库商品，演示单不生成（功能不受影响）',
-          IF(@demo_to_store_id IS NULL,
-             'PARTIAL：没有第二家启用门店，调拨演示单需两家门店',
-             'OK：4 张演示单齐了（待审核 1、待收货 1、已驳回 1、已作废 1），待收货单应有 2 条流水')) AS demo_status;
-
--- 待收货演示单的两侧库存必须已入账且调入侧锁定 1，否则说明 4.2 只跑了一半
-SELECT t.transfer_no, t.status,
-       (SELECT v.quantity FROM `wms_inventory` v WHERE v.deleted = 0 AND v.warehouse_id = t.from_warehouse_id AND v.product_id = (SELECT i.product_id FROM `wms_transfer_item` i WHERE i.deleted = 0 AND i.transfer_id = t.id LIMIT 1)) AS from_qty,
-       (SELECT v.quantity FROM `wms_inventory` v WHERE v.deleted = 0 AND v.warehouse_id = t.to_warehouse_id AND v.product_id = (SELECT i.product_id FROM `wms_transfer_item` i WHERE i.deleted = 0 AND i.transfer_id = t.id LIMIT 1)) AS to_qty,
-       (SELECT v.locked_qty FROM `wms_inventory` v WHERE v.deleted = 0 AND v.warehouse_id = t.to_warehouse_id AND v.product_id = (SELECT i.product_id FROM `wms_transfer_item` i WHERE i.deleted = 0 AND i.transfer_id = t.id LIMIT 1)) AS to_locked_qty,
-       IF((SELECT COUNT(*) FROM `wms_inventory_log` l WHERE l.deleted = 0 AND l.source_type = 'wms_transfer_order' AND l.source_id = t.id) = 2,
-          'OK', 'CHECK：待收货单应有调出/调入两条流水') AS log_status
-FROM `wms_transfer_order` t
-WHERE t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002';
-
--- ------------------------------------------------------------
--- 5) 校验（执行后手工核对，注释状态）
+-- 4) 校验（执行后手工核对，注释状态）
 -- ------------------------------------------------------------
 -- SELECT `status`, COUNT(*) AS cnt FROM `wms_transfer_order` WHERE deleted = 0 GROUP BY `status`;
 -- 调拨单状态为待收货/已完成时必须有成对的出库单与入库单
@@ -3234,7 +2952,7 @@ WHERE t.deleted = 0 AND t.`transfer_no` = 'TRDEMO20261123002';
 -- 约定：
 --   - 全盘两阶段：门店发起即盘点中，按门店仓 quantity>0 的商品自动生成明细
 --     （含调拨在途占用行，账面取可用量 quantity - locked_qty），门店分批保存实盘数量，
---     提交后才进入待审核，再由总部审核生效。
+--     提交后才进入待审核，再由后台审核生效。
 --   - 漏盘兜底：实盘数量为空的行按账面保留，审核时不改账、不写流水，只把差异归零，
 --     单据记录未盘项数，提交时门店需确认。
 --   - 同一门店同时只允许一张盘点中或待审核的全盘单；作废范围扩大到盘点中与待审核。
@@ -3318,8 +3036,10 @@ WHERE table_schema = DATABASE()
 
 -- ------------------------------------------------------------
 -- 3) 演示数据准备
---    盘点中单优先放到「第二家有在库商品的门店」，避免把主演示门店的全盘发起入口锁住；
---    已生效（零差异）单放在第一家有在库商品的门店。
+--    全盘的两张单都挂在唯一一家门店的门店仓上：盘点中 1 张（已盘 2 行、其余未盘）、
+--    已生效 1 张（零差异，不动库存）。盘点中这张会占住该仓的全盘发起入口
+--    （ensureNoActiveFullStocktake），要先作废它才能自己发起全盘——
+--    单店没有第二家门店可以错开，这正是同店不能并行两张全盘的规则本身
 -- ------------------------------------------------------------
 SET @demo_store_id = (SELECT v.store_id FROM `wms_inventory` v
     JOIN `store` s ON s.deleted = 0 AND s.id = v.store_id AND s.status = '0'
@@ -3328,22 +3048,11 @@ SET @demo_store_id = (SELECT v.store_id FROM `wms_inventory` v
 SET @demo_warehouse_id = (SELECT v.warehouse_id FROM `wms_inventory` v
     WHERE v.deleted = 0 AND v.store_id = @demo_store_id AND v.quantity > 0
     ORDER BY v.product_id LIMIT 1);
-SET @demo_store_account_id = (SELECT a.id FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_store_id ORDER BY a.id LIMIT 1);
-SET @demo_store_account_name = (SELECT IFNULL(a.contact_name, a.account) FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_store_id ORDER BY a.id LIMIT 1);
-
-SET @demo_counting_store_id = (SELECT DISTINCT v.store_id FROM `wms_inventory` v
-    JOIN `store` s ON s.deleted = 0 AND s.id = v.store_id AND s.status = '0'
-    WHERE v.deleted = 0 AND v.quantity > 0 AND v.store_id <> IFNULL(@demo_store_id, 0)
-    ORDER BY v.store_id LIMIT 1);
-SET @demo_counting_warehouse_id = (SELECT v.warehouse_id FROM `wms_inventory` v
-    WHERE v.deleted = 0 AND v.store_id = @demo_counting_store_id AND v.quantity > 0
-    ORDER BY v.product_id LIMIT 1);
-SET @demo_counting_account_id = (SELECT a.id FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_counting_store_id ORDER BY a.id LIMIT 1);
-SET @demo_counting_account_name = (SELECT IFNULL(a.contact_name, a.account) FROM `store_account` a
-    WHERE a.deleted = 0 AND a.store_id = @demo_counting_store_id ORDER BY a.id LIMIT 1);
+SET @demo_operator_id = (SELECT u.id FROM `sys_user` u
+    JOIN `sys_role` r ON r.`id` = u.`role_id` AND r.`deleted` = 0 AND r.`role_code` = 'STORE_MGR'
+    WHERE u.deleted = 0 AND u.`status` = '0' ORDER BY u.id LIMIT 1);
+SET @demo_operator_name = (SELECT IFNULL(u.`real_name`, u.`username`) FROM `sys_user` u
+    WHERE u.id = @demo_operator_id);
 
 SET @demo_admin_id = (SELECT u.id FROM `sys_user` u WHERE u.deleted = 0 ORDER BY u.id LIMIT 1);
 SET @demo_admin_name = (SELECT IFNULL(u.real_name, u.username) FROM `sys_user` u
@@ -3357,11 +3066,11 @@ INSERT IGNORE INTO `wms_stocktake_order`
      `diff_items`, `profit_amount`, `loss_amount`, `diff_amount`, `check_date`, `effective_time`, `status`,
      `operator_id`, `operator_name`, `audit_id`, `audit_name`, `audit_time`, `audit_remark`, `remark`,
      `create_time`, `update_time`, `deleted`)
-SELECT 'PDDEMO20261127001', @demo_counting_warehouse_id, @demo_counting_store_id, '0', 'store_submit', 0, 0,
+SELECT 'PDDEMO20261127001', @demo_warehouse_id, @demo_store_id, '0', 'store_submit', 0, 0,
        0, 0.00, 0.00, 0.00, CURDATE(), NULL, '4',
-       @demo_counting_account_id, @demo_counting_account_name, NULL, NULL, NULL, '',
+       @demo_operator_id, @demo_operator_name, NULL, NULL, NULL, '',
        '月度全盘进行中，已盘部分商品', NOW(), NOW(), 0
-FROM DUAL WHERE @demo_counting_store_id IS NOT NULL AND @demo_counting_warehouse_id IS NOT NULL;
+FROM DUAL WHERE @demo_store_id IS NOT NULL AND @demo_warehouse_id IS NOT NULL;
 
 INSERT IGNORE INTO `wms_stocktake_item`
     (`stocktake_id`, `product_id`, `product_code`, `product_name`, `specification`, `unit`,
@@ -3388,7 +3097,7 @@ JOIN (
 ) pick ON pick.id = t.id
 SET t.actual_qty = t.book_qty, t.update_time = NOW();
 
--- 4.2 已生效：总部代登记全盘，全部商品实盘 = 账面，审核通过零差异，不改库存不写流水
+-- 4.2 已生效：门店发起全盘，全部商品实盘 = 账面，审核通过零差异，不改库存不写流水
 INSERT IGNORE INTO `wms_stocktake_order`
     (`stocktake_no`, `warehouse_id`, `store_id`, `stocktake_type`, `source_type`, `total_items`, `missed_items`,
      `diff_items`, `profit_amount`, `loss_amount`, `diff_amount`, `check_date`, `effective_time`, `status`,
@@ -3396,7 +3105,7 @@ INSERT IGNORE INTO `wms_stocktake_order`
      `create_time`, `update_time`, `deleted`)
 SELECT 'PDDEMO20261127002', @demo_warehouse_id, @demo_store_id, '0', 'store_submit', 0, 0,
        0, 0.00, 0.00, 0.00, CURDATE(), NOW(), '1',
-       @demo_store_account_id, @demo_store_account_name, @demo_admin_id, @demo_admin_name, NOW(), '',
+       @demo_operator_id, @demo_operator_name, @demo_admin_id, @demo_admin_name, NOW(), '',
        '月度全盘无差异，已审核生效', NOW(), NOW(), 0
 FROM DUAL WHERE @demo_store_id IS NOT NULL AND @demo_warehouse_id IS NOT NULL;
 
@@ -3433,9 +3142,7 @@ SELECT (SELECT COUNT(*) FROM `wms_stocktake_order`
           AND source_no IN ('PDDEMO20261127001', 'PDDEMO20261127002')) AS demo_logs,
        IF(@demo_store_id IS NULL,
           'SKIPPED：没有 quantity>0 的在库行，演示单不生成（功能不受影响）',
-          IF(@demo_counting_store_id IS NULL,
-             'PARTIAL：只有一家门店有在库商品，盘点中演示单未生成（已生效单已生成）',
-             'OK：盘点中 / 已生效各 1 张，且都不产生库存流水')) AS demo_status;
+          'OK：盘点中 / 已生效各 1 张，且都不产生库存流水（要自己发起全盘先作废盘点中那张）') AS demo_status;
 
 -- ------------------------------------------------------------
 -- 5) 校验（执行后手工核对，注释状态）
@@ -3722,7 +3429,7 @@ ORDER BY m.menu_type DESC, m.sort_order;
 --     出库时点的移动加权均价落到销售明细 cost_unit / cost_amount，作为毛利成本快照。
 --   - 毛利按销售业务时间 sale_time 归期；流水 operate_time 取实际执行时间，
 --     外部导入补记时两者可能跨期，差异即「跨期补记」，不强行回填流水时间。
---   - 门店端与总部都可手工登记，source_type 分别为 store / manual；外部系统本期不对接，
+--   - 门店端与后台都可手工登记，source_type 分别为 store / manual；外部系统本期不对接，
 --     导入入口按 Excel 批量落库，外部单号仍作为幂等键保留。
 --   - 退货写类型 16 入库流水，库存侧按当时均价入账；毛利侧冲减原销售明细成本。
 --   - 作废只写类型 14 回滚并改单据状态，毛利报表按有效单据取数。
@@ -3766,7 +3473,7 @@ CREATE TABLE IF NOT EXISTS `sale_order` (
   `store_id` bigint NOT NULL COMMENT '门店ID',
   `warehouse_id` bigint NOT NULL COMMENT '出库门店仓ID（由门店带出，冗余便于流水回查）',
   `sale_time` datetime NOT NULL COMMENT '销售业务时间，毛利按此归期',
-  `source_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源：manual-总部代登记 store-门店登记 import-外部导入',
+  `source_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual' COMMENT '来源：manual-后台代登记 store-门店登记 import-外部导入',
   `external_no` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '外部单号，导入幂等键；手工登记为空',
   `status` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '0' COMMENT '状态：0-生效 1-已作废',
   `total_qty` decimal(10, 2) NOT NULL DEFAULT 0.00 COMMENT '销售数量合计（商品单位不统一，仅作账面登记）',
@@ -4330,7 +4037,7 @@ SELECT '全局默认策略（应为 1）',
             WHERE `scope_type` = 0 AND `scope_id` = 0 AND deleted = 0) = 1,
           'OK', '重跑第 4 节');
 -- ============================================================
--- 总部直接采购：建单即待审核、审核后进入现有履约链、需求按量核销
+-- 直接采购：建单即待审核、审核后进入现有履约链、需求按量核销
 --   1) purchase_order 补制单人与审核人列：基线里没有 create_by，审核若无主，
 --      事后既查不到谁提的也查不到谁批的，驳回理由更没有落点
 --   2) 状态新增 9-待审核 / 10-已驳回 / 11-已作废，存量单全部保持原值不回填：
@@ -4479,7 +4186,7 @@ SELECT IF(@po_status_dict IS NULL,
 INSERT INTO `sys_dict_item`
     (`category_id`, `item_label`, `item_value`, `item_code`, `sort_order`, `status`, `remark`,
      `create_time`, `update_time`, `deleted`)
-SELECT @po_status_dict, '待审核', '9', '9', 10, '0', '总部直接采购新建后、审核前的状态', NOW(), NOW(), 0
+SELECT @po_status_dict, '待审核', '9', '9', 10, '0', '直接采购新建后、审核前的状态', NOW(), NOW(), 0
 FROM DUAL WHERE @po_status_dict IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM `sys_dict_item`
                    WHERE `category_id` = @po_status_dict AND `item_value` = '9');
@@ -4734,7 +4441,7 @@ SET @ddl = (
     'SELECT ''SKIP：quote_item.purchase_price 不存在，请重新导入 supply_chain.sql'' AS skip_note',
     IF(MAX(COLUMN_TYPE) = 'decimal(12,4)',
       'SELECT ''SKIP：quote_item.purchase_price 已是 decimal(12,4)'' AS skip_note',
-      'ALTER TABLE `quote_item` MODIFY COLUMN `purchase_price` decimal(12, 4) NULL DEFAULT NULL COMMENT ''采购单价（中标后总部核定）'''))
+      'ALTER TABLE `quote_item` MODIFY COLUMN `purchase_price` decimal(12, 4) NULL DEFAULT NULL COMMENT ''采购单价（中标后后台核定）'''))
   FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'quote_item' AND COLUMN_NAME = 'purchase_price');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -6288,7 +5995,9 @@ SELECT '待审核调拨明细数（审核后按批次拆行，历史已完成单
 --   2) 存量 store_account 并入 sys_user（角色 STORE_MGR），门店账号表只留历史
 --   3) 退役门店管理相关菜单与调拨：单店只有一家门店，调拨天然无调入门店
 --   4) 新增「门店资料」单记录页与维护动作码，替代门店列表
---   5) 角色 3 收敛为单店运营权限：库存/销售/要货/补货，不含审核、成本、报表、财务
+--   5) 补齐收货、要货与异常上报的动作码：小程序入口按码显隐，缺码就是授不出去的权限
+--   6) 角色 3 收敛为单店运营权限：库存/销售/要货/收货/补货，不含审核、成本、报表、财务
+--     并按「按钮挂在哪个页面」回补读码，避免动作码授了却整页 403
 -- 脚本幂等：列按 information_schema 判断，菜单按 menu_code 定位，授权主键去重
 -- ============================================================
 
@@ -6323,6 +6032,12 @@ SELECT dependency, status FROM (
            IF((SELECT COUNT(*) FROM `sys_menu`
                 WHERE menu_code IN ('wms', 'sales', 'replenishment') AND deleted = 0) = 3,
               'OK', 'MISSING：请重新导入 supply_chain.sql')
+    UNION ALL
+    SELECT 6, '要货/采购履约/履约异常菜单（动作码按钮的父级）',
+           IF((SELECT COUNT(*) FROM `sys_menu`
+                WHERE menu_code IN ('purchase_request', 'purchase_order', 'purchase_order_abnormal')
+                  AND deleted = 0) = 3,
+              'OK', 'MISSING：采购域菜单缺失，收货与要货动作码没有挂载点')
 ) d ORDER BY ord;
 
 -- ------------------------------------------------------------
@@ -6336,14 +6051,16 @@ SET @ddl = IF(@has_user_table = 0,
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_user'
          AND COLUMN_NAME = 'notification_enabled') = 0,
      'ALTER TABLE `sys_user` ADD COLUMN `notification_enabled` varchar(32) NULL DEFAULT ''0'' '
-       'COMMENT ''消息通知开关：0-开启（默认开启） 1-关闭'' AFTER `status`',
+       'COMMENT ''消息通知开关: 0-开启（默认） 1-关闭'' AFTER `status`',
      'SELECT ''SKIP：sys_user.notification_enabled 已存在'' AS step_1_notification_enabled'));
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- ------------------------------------------------------------
 -- 2) 门店账号并入系统用户
 --    单店版不再区分门店账号，原账号按同一套凭据升为系统账号，角色为 STORE_MGR；
---    uk_username 含 IF(deleted=0,0,NULL)，逻辑删除的同名行不占键，按活动行判重即可
+--    uk_username 含 IF(deleted=0,0,NULL)，逻辑删除的同名行不占键，按活动行判重即可；
+--    通知偏好不按 store_account 的原值搬：那一列曾按「1-开启」注释种值，与 sys_user
+--    的口径相反，照搬会把关着的账号变成开的，统一按默认开启落，由用户在设置页里改
 -- ------------------------------------------------------------
 INSERT INTO `sys_user`
     (`username`, `password`, `real_name`, `phone`, `email`, `role_id`, `status`,
@@ -6374,6 +6091,27 @@ SET `deleted` = 1, `update_time` = NOW()
 WHERE `menu_code` IN ('store', 'store_detail', 'store_edit', 'store_account_edit',
                       'wms_transfer', 'wms_transfer_create', 'wms_transfer_audit', 'wms_transfer_cancel')
   AND `deleted` = 0;
+
+--    调拨演示的出入库凭证是按「调出店 + 在库商品」建的，单店没有调入门店时调拨单不生成，
+--    早期版本因此落下一张指不到来源单据的「已出库」单，出库单列表里就是死数据。
+--    改账语句连的是调拨单本体，无单即不动库存，所以清凭证不会破坏「数量 = 流水累计」
+DELETE i FROM `wms_outbound_item` i
+JOIN `wms_outbound_order` o ON o.`id` = i.`outbound_id`
+WHERE o.`source_type` = 'wms_transfer_order'
+  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_order` t WHERE t.`transfer_no` = o.`source_no`);
+
+DELETE o FROM `wms_outbound_order` o
+WHERE o.`source_type` = 'wms_transfer_order'
+  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_order` t WHERE t.`transfer_no` = o.`source_no`);
+
+DELETE i FROM `wms_inbound_item` i
+JOIN `wms_inbound_order` b ON b.`id` = i.`inbound_id`
+WHERE b.`source_type` = 'wms_transfer_order'
+  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_order` t WHERE t.`id` = b.`source_id`);
+
+DELETE b FROM `wms_inbound_order` b
+WHERE b.`source_type` = 'wms_transfer_order'
+  AND NOT EXISTS (SELECT 1 FROM `wms_transfer_order` t WHERE t.`id` = b.`source_id`);
 
 -- ------------------------------------------------------------
 -- 4) 门店资料：基础档案下的单记录页与维护动作码
@@ -6418,23 +6156,83 @@ SELECT @store_profile_id, '维护门店资料', 'store_profile_edit', 'button', 
 FROM DUAL WHERE @store_profile_id IS NOT NULL;
 
 -- ------------------------------------------------------------
--- 5) 角色授权
+-- 5) 门店侧动作码：新建要货、撤回要货、确认收货、提报异常
+--    小程序的入口与按钮按 sys_menu.permission 显隐，后端写接口又按同一码拦截，
+--    库里缺这条种子就等于谁也授不出去——界面按钮常驻、点下去 403
 -- ------------------------------------------------------------
--- 5.1 角色 3 的定位：门店不再是「只读看数」，改为单店日常运营
+SET @p_purchase_request = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'purchase_request' AND `deleted` = 0 LIMIT 1);
+SET @p_purchase_order = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'purchase_order' AND `deleted` = 0 LIMIT 1);
+SET @p_order_abnormal = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'purchase_order_abnormal' AND `deleted` = 0 LIMIT 1);
+
+-- uk_menu_code 不含 deleted：历史上被逻辑删除的同码行仍占着键，先就地复活再补新增
+UPDATE `sys_menu`
+SET `deleted` = 0, `status` = '0', `update_time` = NOW()
+WHERE `menu_code` IN ('purchase_request_create', 'purchase_request_withdraw',
+                      'purchase_order_receive', 'purchase_order_abnormal_submit')
+  AND `deleted` = 1;
+
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `menu_type`, `module`, `icon`, `path`, `component`, `permission`,
+     `sort_order`, `visible`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
+SELECT @p_purchase_request, '新建要货单', 'purchase_request_create', 'button', NULL, NULL, NULL, NULL,
+       'purchaseRequest:create', 3, '1', '0', '要货审核-门店新建要货单', NOW(), NOW(), 0
+FROM DUAL WHERE @p_purchase_request IS NOT NULL;
+
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `menu_type`, `module`, `icon`, `path`, `component`, `permission`,
+     `sort_order`, `visible`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
+SELECT @p_purchase_request, '撤回要货单', 'purchase_request_withdraw', 'button', NULL, NULL, NULL, NULL,
+       'purchaseRequest:withdraw', 4, '1', '0', '要货审核-门店撤回待审核的要货单', NOW(), NOW(), 0
+FROM DUAL WHERE @p_purchase_request IS NOT NULL;
+
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `menu_type`, `module`, `icon`, `path`, `component`, `permission`,
+     `sort_order`, `visible`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
+SELECT @p_purchase_order, '确认收货', 'purchase_order_receive', 'button', NULL, NULL, NULL, NULL,
+       'purchaseOrder:receive', 5, '1', '0', '采购履约-按批次实收确认收货', NOW(), NOW(), 0
+FROM DUAL WHERE @p_purchase_order IS NOT NULL;
+
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `menu_type`, `module`, `icon`, `path`, `component`, `permission`,
+     `sort_order`, `visible`, `status`, `remark`, `create_time`, `update_time`, `deleted`)
+SELECT @p_order_abnormal, '提报异常', 'purchase_order_abnormal_submit', 'button', NULL, NULL, NULL, NULL,
+       'purchaseOrder:abnormal:submit', 2, '1', '0', '履约异常-门店提报短缺/破损', NOW(), NOW(), 0
+FROM DUAL WHERE @p_order_abnormal IS NOT NULL;
+
+-- 复活来的旧行只清了 deleted，父级与类型可能还是退役时的样子，按本段口径归位
+UPDATE `sys_menu`
+SET `parent_id` = IFNULL(@p_purchase_request, `parent_id`), `menu_type` = 'button', `visible` = '1',
+    `status` = '0', `deleted` = 0, `update_time` = NOW()
+WHERE `menu_code` IN ('purchase_request_create', 'purchase_request_withdraw');
+
+UPDATE `sys_menu`
+SET `parent_id` = IFNULL(@p_purchase_order, `parent_id`), `menu_type` = 'button', `visible` = '1',
+    `status` = '0', `deleted` = 0, `update_time` = NOW()
+WHERE `menu_code` = 'purchase_order_receive';
+
+UPDATE `sys_menu`
+SET `parent_id` = IFNULL(@p_order_abnormal, `parent_id`), `menu_type` = 'button', `visible` = '1',
+    `status` = '0', `deleted` = 0, `update_time` = NOW()
+WHERE `menu_code` = 'purchase_order_abnormal_submit';
+
+-- ------------------------------------------------------------
+-- 6) 角色授权
+-- ------------------------------------------------------------
+-- 6.1 角色 3 的定位：门店不再是「只读看数」，改为单店日常运营
 UPDATE `sys_role`
-SET `description` = '单店日常运营：库存、销售、要货与补货，不含审核、成本与财务',
+SET `description` = '单店日常运营：库存、销售、要货、收货与补货，不含审核、成本与财务',
     `update_time` = NOW()
 WHERE `role_code` = 'STORE_MGR' AND `deleted` = 0;
 
--- 5.2 门店资料：超级管理员、采购运营、门店运营都可查看与维护
+-- 6.2 门店资料：超级管理员、采购运营、门店运营都可查看与维护
 INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`)
 SELECT r.`id`, m.`id`
 FROM `sys_role` r
 JOIN `sys_menu` m ON m.`deleted` = 0 AND m.`menu_code` IN ('store_profile', 'store_profile_edit')
 WHERE r.`role_code` IN ('SUPER_ADMIN', 'PURCHASE_OP', 'STORE_MGR') AND r.`deleted` = 0;
 
--- 5.3 角色 3 的运营菜单：采购管理只放要货查看，仓储不含成本，销售不含毛利报表
---     动作码只给建单/作废/导入/补货操作，审核类留给管理员与采购运营
+-- 6.3 角色 3 的运营菜单：采购给到收货这一层，仓储不含成本，销售不含毛利报表
+--     动作码只给建单/作废/导入/补货操作，审核与作废留给管理员和采购运营
 INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`)
 SELECT r.`id`, m.`id`
 FROM `sys_role` r
@@ -6442,7 +6240,8 @@ JOIN `sys_menu` m ON m.`deleted` = 0
  AND m.`menu_code` IN (
     -- 目录与页面
     'purchase', 'basic', 'wms', 'sales',
-    'purchase_request', 'product_list', 'replenishment', 'store_profile',
+    'purchase_request', 'purchase_order', 'purchase_order_abnormal',
+    'product_list', 'product_category', 'replenishment', 'store_profile',
     'wms_inventory', 'wms_inbound', 'wms_inventory_log', 'wms_outbound',
     'wms_stocktake', 'wms_expiry',
     'sale_order', 'sale_return',
@@ -6456,8 +6255,31 @@ JOIN `sys_menu` m ON m.`deleted` = 0
  )
 WHERE r.`role_code` = 'STORE_MGR' AND r.`deleted` = 0;
 
+-- 6.4 收货与要货动作码：三个员工角色都给
+--     门店在小程序里发起要货、撤回、收货、提报异常，采购运营在后台做同一批动作，
+--     只给管理员会让门店角色拿到读权限却按不动任何一个按钮
+INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`)
+SELECT r.`id`, m.`id`
+FROM `sys_role` r
+JOIN `sys_menu` m ON m.`deleted` = 0
+ AND m.`menu_code` IN ('purchase_request_create', 'purchase_request_withdraw',
+                       'purchase_order_receive', 'purchase_order_abnormal_submit')
+WHERE r.`role_code` IN ('SUPER_ADMIN', 'PURCHASE_OP', 'STORE_MGR') AND r.`deleted` = 0;
+
+-- 6.5 授权自洽：授了按钮就要授它所在的页面，否则动作码永远点不动
+--     Sa-Token 同时校验类级与方法级注解，只有处理/提报码却读不到列表就是整页 403；
+--     基线按 sys_menu 主键硬编码授权，新增按钮时最容易漏的就是这条读码
+INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`)
+SELECT rm.`role_id`, p.`id`
+FROM `sys_role_menu` rm
+JOIN `sys_menu` b ON b.`id` = rm.`menu_id` AND b.`menu_type` = 'button' AND b.`deleted` = 0
+JOIN `sys_menu` p ON p.`id` = b.`parent_id` AND p.`deleted` = 0 AND p.`permission` IS NOT NULL
+JOIN `sys_role` r ON r.`id` = rm.`role_id` AND r.`deleted` = 0
+LEFT JOIN `sys_role_menu` pr ON pr.`menu_id` = p.`id` AND pr.`role_id` = rm.`role_id`
+WHERE pr.`menu_id` IS NULL;
+
 -- ------------------------------------------------------------
--- 6) 落库结果自检
+-- 7) 落库结果自检
 -- ------------------------------------------------------------
 SELECT item, status FROM (
     SELECT 1 AS ord, '系统用户通知列' AS item,
@@ -6501,13 +6323,14 @@ SELECT 7, '门店资料动作码（应为 1）',
        IF((SELECT COUNT(*) FROM `sys_menu` WHERE `menu_code` = 'store_profile_edit' AND `deleted` = 0) = 1,
           'OK', '重跑第 4 节')
 UNION ALL
-SELECT 8, '角色 3 运营授权（应为 30 行）',
+SELECT 8, '角色 3 运营授权（应为 33 行）',
        IF((SELECT COUNT(*) FROM `sys_role_menu` rm
             JOIN `sys_role` r ON r.`id` = rm.`role_id` AND r.`role_code` = 'STORE_MGR'
             JOIN `sys_menu` m ON m.`id` = rm.`menu_id` AND m.`deleted` = 0
            WHERE m.`menu_code` IN (
               'purchase', 'basic', 'wms', 'sales',
-              'purchase_request', 'product_list', 'replenishment', 'store_profile',
+              'purchase_request', 'purchase_order', 'purchase_order_abnormal',
+              'product_list', 'product_category', 'replenishment', 'store_profile',
               'wms_inventory', 'wms_inbound', 'wms_inventory_log', 'wms_outbound',
               'wms_stocktake', 'wms_expiry',
               'sale_order', 'sale_return',
@@ -6516,8 +6339,8 @@ SELECT 8, '角色 3 运营授权（应为 30 行）',
               'wms_stocktake_create', 'wms_stocktake_cancel',
               'sale_order_create', 'sale_order_import', 'sale_order_cancel',
               'sale_return_create', 'sale_return_cancel',
-              'store_profile_edit')) = 30,
-          'OK', '少于 30 时核对第 5 节授权清单')
+              'store_profile_edit')) = 33,
+          'OK', '少于 33 时核对第 6.3 节授权清单')
 UNION ALL
 SELECT 9, '角色 3 越权授权（应为 0 行）',
        IF((SELECT COUNT(*) FROM `sys_role_menu` rm
@@ -6527,9 +6350,50 @@ SELECT 9, '角色 3 越权授权（应为 0 行）',
               'wms_cost', 'sale_report', 'report', 'report_overview',
               'finance_payable', 'finance_bill', 'finance_statement',
               'system', 'supplier', 'supplier_detail', 'inquiry',
-              'purchase_order', 'purchase_order_abnormal',
-              'purchase_request_audit', 'purchase_order_audit', 'purchase_order_void',
+              'purchase_request_audit', 'purchase_request_import',
+              'purchase_order_create', 'purchase_order_edit',
+              'purchase_order_audit', 'purchase_order_void', 'purchase_order_abnormal_handle',
               'wms_outbound_audit', 'wms_stocktake_audit',
               'wms_transfer', 'wms_transfer_create', 'wms_transfer_cancel', 'wms_transfer_audit')) = 0,
-          'OK', '检查第 5.3 节的授权清单')
+          'OK', '检查第 6.3 节的授权清单')
+UNION ALL
+SELECT 10, '收货与要货动作码按钮（应为 4）',
+       IF((SELECT COUNT(*) FROM `sys_menu`
+            WHERE `deleted` = 0 AND `menu_type` = 'button'
+              AND `menu_code` IN ('purchase_request_create', 'purchase_request_withdraw',
+                                  'purchase_order_receive', 'purchase_order_abnormal_submit')) = 4,
+          'OK', '重跑第 5 节')
+UNION ALL
+SELECT 11, '三个员工角色的动作码授权（应为 12 行）',
+       IF((SELECT COUNT(*) FROM `sys_role_menu` rm
+            JOIN `sys_role` r ON r.`id` = rm.`role_id` AND r.`deleted` = 0
+            JOIN `sys_menu` m ON m.`id` = rm.`menu_id` AND m.`deleted` = 0
+           WHERE r.`role_code` IN ('SUPER_ADMIN', 'PURCHASE_OP', 'STORE_MGR')
+             AND m.`menu_code` IN ('purchase_request_create', 'purchase_request_withdraw',
+                                   'purchase_order_receive', 'purchase_order_abnormal_submit')) = 12,
+          'OK', '重跑第 6.4 节')
+UNION ALL
+SELECT 12, '动作码与后端声明一致（应为 4 行）',
+       IF((SELECT COUNT(*) FROM `sys_menu`
+            WHERE `deleted` = 0 AND `permission` IN ('purchaseRequest:create', 'purchaseRequest:withdraw',
+                                                     'purchaseOrder:receive', 'purchaseOrder:abnormal:submit')) = 4,
+          'OK', '第 5 节的 permission 与 Controller 的 @SaCheckPermission 不同')
+UNION ALL
+SELECT 13, '有动作码却缺本页读码的授权（应为 0 行）',
+       IF((SELECT COUNT(*) FROM `sys_role_menu` rm
+            JOIN `sys_menu` b ON b.`id` = rm.`menu_id` AND b.`menu_type` = 'button' AND b.`deleted` = 0
+            JOIN `sys_menu` p ON p.`id` = b.`parent_id` AND p.`deleted` = 0 AND p.`permission` IS NOT NULL
+            JOIN `sys_role` r ON r.`id` = rm.`role_id` AND r.`deleted` = 0
+            LEFT JOIN `sys_role_menu` pr ON pr.`menu_id` = p.`id` AND pr.`role_id` = rm.`role_id`
+           WHERE pr.`menu_id` IS NULL) = 0,
+          'OK', '重跑第 6.5 节')
+UNION ALL
+SELECT 14, '无调拨单对应的出入库凭证（应为 0）',
+       IF((SELECT COUNT(*) FROM `wms_outbound_order` o
+            WHERE o.`source_type` = 'wms_transfer_order'
+              AND NOT EXISTS (SELECT 1 FROM `wms_transfer_order` t WHERE t.`transfer_no` = o.`source_no`))
+          + (SELECT COUNT(*) FROM `wms_inbound_order` b
+            WHERE b.`source_type` = 'wms_transfer_order'
+              AND NOT EXISTS (SELECT 1 FROM `wms_transfer_order` t WHERE t.`id` = b.`source_id`)) = 0,
+          'OK', '重跑第 3 节')
 ) d ORDER BY ord;

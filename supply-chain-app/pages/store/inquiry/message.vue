@@ -76,10 +76,6 @@ const hasMore = ref(true)
 // 请求序号：刷新/加载更多并发时丢弃过期响应
 let listSeq = 0
 
-/**
- * 获取消息列表
- * @param {boolean} isLoadMore - 是否为加载更多
- */
 async function fetchMessages(isLoadMore = false) {
   if (isLoadMore) {
     if (loadingMore.value || !hasMore.value) return

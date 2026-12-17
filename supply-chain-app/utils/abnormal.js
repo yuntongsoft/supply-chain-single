@@ -39,3 +39,20 @@ export function getAbnormalTypeLabel(value) {
   if (dictLabel) return dictLabel
   return ABNORMAL_TYPE_LABELS[value] || String(value)
 }
+
+/**
+ * 统计接口下发的是逐状态数量，列表筛选与统计卡用的是三个展示桶，
+ * 合并口径与后端 StatusEnum.AbnormalStatus.bucketMembers 一致：
+ * 已升级算进处理中，已关闭算进已解决
+ * @param {Object} data 后端 PurchaseOrderAbnormalStatisticsDTO
+ * @returns {{pending: number, processing: number, resolved: number}}
+ */
+export function abnormalBuckets(data) {
+  const stats = data || {}
+  const count = (value) => Number(value) || 0
+  return {
+    pending: count(stats.pending),
+    processing: count(stats.processing) + count(stats.escalated),
+    resolved: count(stats.resolved) + count(stats.closed)
+  }
+}

@@ -1,8 +1,7 @@
 package com.supplychain.module.purchase.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.supplychain.module.store.dto.StorePurchaseOrderDTO;
-import com.supplychain.module.store.dto.StorePendingReceivingDTO;
+import com.supplychain.module.purchase.dto.PendingReceivingOrderDTO;
 import com.supplychain.module.purchase.entity.PurchaseOrder;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -20,66 +19,28 @@ import java.util.Map;
 public interface PurchaseOrderMapper extends BaseMapper<PurchaseOrder> {
 
     /**
-     * 分页查询门店采购单列表（联表查询）
+     * 分页查询待收货采购单（按采购单分页，避免明细行参与分页）
      *
      * @param storeId 门店ID
-     * @param offset 偏移量
-     * @param pageSize 每页数量
-     * @param status 状态筛选（可选）
-     * @param keyword 关键词搜索（采购单号，可选）
-     * @return 采购单DTO列表
-     */
-    List<StorePurchaseOrderDTO> selectStoreOrderPage(
-            @Param("storeId") Long storeId,
-            @Param("offset") Long offset,
-            @Param("pageSize") Integer pageSize,
-            @Param("status") String status,
-            @Param("keyword") String keyword);
-
-    /**
-     * 统计门店采购单各状态数量
-     *
-     * @param storeId 门店ID
-     * @return 各状态数量列表 [inProgress, completed, exception]
-     */
-    List<Map<String, Object>> selectStoreOrderStatistics(@Param("storeId") Long storeId);
-    
-    /**
-     * 查询门店采购单总数（去重后）
-     *
-     * @param storeId 门店ID
-     * @param status 状态筛选（可选）
-     * @param keyword 关键词搜索（可选）
-     * @return 采购单总数
-     */
-    long selectStoreOrderCount(
-            @Param("storeId") Long storeId,
-            @Param("status") String status,
-            @Param("keyword") String keyword);
-    
-    /**
-     * 分页查询门店待收货列表（按采购单分页，避免明细行参与分页）
-     *
-     * @param storeId 门店ID
-     * @param status 状态筛选（可选）
+     * @param status 收货tab（可选）
      * @param offset 偏移量
      * @param pageSize 每页数量
      * @return 待收货DTO列表
      */
-    List<StorePendingReceivingDTO> selectStorePendingReceivingPage(
+    List<PendingReceivingOrderDTO> selectPendingReceivingPage(
             @Param("storeId") Long storeId,
             @Param("status") String status,
             @Param("offset") Long offset,
             @Param("pageSize") Integer pageSize);
 
     /**
-     * 统计门店待收货采购单数量（去重后）
+     * 统计待收货采购单数量，与分页查询共用同一段过滤条件
      *
      * @param storeId 门店ID
-     * @param status 状态筛选（可选）
+     * @param status 收货tab（可选）
      * @return 采购单数量
      */
-    long selectStorePendingReceivingCount(
+    long selectPendingReceivingCount(
             @Param("storeId") Long storeId,
             @Param("status") String status);
 

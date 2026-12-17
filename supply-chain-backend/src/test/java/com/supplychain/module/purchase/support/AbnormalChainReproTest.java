@@ -147,6 +147,7 @@ class AbnormalChainReproTest {
         SaSession session = mock(SaSession.class);
         when(session.get("account")).thenReturn(account);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("s_9");
             stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
             SupplierFulfillmentServiceImpl fulfillmentService = new SupplierFulfillmentServiceImpl(
                     purchaseOrderMapper, purchaseOrderItemMapper, fulfillmentMapper,
@@ -212,6 +213,7 @@ class AbnormalChainReproTest {
         when(session.get("account")).thenReturn(account);
 
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("s_9");
             stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
 
             PurchaseOrderAbnormalServiceImpl service = new PurchaseOrderAbnormalServiceImpl(
@@ -225,11 +227,11 @@ class AbnormalChainReproTest {
         assertEquals(StatusEnum.AbnormalStatus.PROCESSING.getCode(), abnormal.getAbnormalStatus());
         assertEquals("已安排补发", abnormal.getSupplierResponse());
         verify(abnormalMapper).updateById(abnormal);
-        verify(sysNotificationService).notifyAbnormalResponded(1L, "PO-REPRO");
+        verify(sysNotificationService).notifyAbnormalResponded("PO-REPRO");
     }
 
     /**
-     * 管理员会话把 SysUser 存在 user 键下、account 为空，代响应仍应按来源放行，
+     * 管理员会话把 SysUser 存在 user 键下、account 为空，代响应按 loginId 的 u: 命名空间放行，
      * 否则后台「响应异常」按钮永远返回无权限。
      */
     @Test
@@ -242,9 +244,9 @@ class AbnormalChainReproTest {
         when(purchaseOrderMapper.selectById(900L)).thenReturn(order);
 
         SaSession session = mock(SaSession.class);
-        // 管理员账号在 user 键、account 为空，来源由 source 标识
-        lenient().when(session.get("source")).thenReturn("admin");
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            // 员工凭证：u: 命名空间，会话里没有 SupplierAccount
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("u_7");
             stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
 
             PurchaseOrderAbnormalServiceImpl service = new PurchaseOrderAbnormalServiceImpl(
@@ -257,7 +259,7 @@ class AbnormalChainReproTest {
 
         assertEquals(StatusEnum.AbnormalStatus.PROCESSING.getCode(), abnormal.getAbnormalStatus());
         assertEquals("管理员代响应", abnormal.getSupplierResponse());
-        verify(sysNotificationService).notifyAbnormalResponded(1L, "PO-REPRO");
+        verify(sysNotificationService).notifyAbnormalResponded("PO-REPRO");
     }
 
     /**
@@ -428,12 +430,12 @@ class AbnormalChainReproTest {
         SysUser user = new SysUser();
         user.setId(7L);
         user.setUsername("admin");
-        user.setRealName("总部管理员");
+        user.setRealName("后台管理员");
         SaSession session = mock(SaSession.class);
         lenient().when(session.get("user")).thenReturn(user);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::isLogin).thenReturn(true);
-            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(7L);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("u_7");
             stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
             action.run();
         }

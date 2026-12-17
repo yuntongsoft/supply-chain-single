@@ -5,7 +5,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.supplychain.module.purchase.entity.PurchaseOrderAbnormal;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 采购单异常 Mapper 接口
@@ -17,53 +20,47 @@ import org.apache.ibatis.annotations.Select;
 public interface PurchaseOrderAbnormalMapper extends BaseMapper<PurchaseOrderAbnormal> {
 
     /**
-     * 管理员分页查询异常列表（防SQL注入）
+     * 管理端与门店端共用的异常分页查询
+     *
+     * @param page     分页参数
+     * @param statuses 状态编码列表，为空表示不限状态
+     * @param keyword  关键字，匹配异常类型、描述与采购单号
      */
     Page<PurchaseOrderAbnormal> pageWithKeyword(
             Page<PurchaseOrderAbnormal> page,
-            @Param("abnormalStatus") Integer abnormalStatus,
+            @Param("statuses") List<String> statuses,
             @Param("keyword") String keyword
     );
 
     /**
-     * 供应商分页查询异常列表（防SQL注入）
+     * 供应商端异常分页查询
+     *
+     * @param page       分页参数
+     * @param supplierId 供应商 ID
+     * @param statuses   状态编码列表，为空表示不限状态
+     * @param keyword    关键字，匹配异常类型、描述与采购单号
      */
-    Page<PurchaseOrderAbnormal> pageBySupplierWithKeyword(
+    Page<PurchaseOrderAbnormal> pageBySupplier(
             Page<PurchaseOrderAbnormal> page,
             @Param("supplierId") Long supplierId,
-            @Param("abnormalStatus") Integer abnormalStatus,
+            @Param("statuses") List<String> statuses,
             @Param("keyword") String keyword
     );
 
     /**
-     * 门店分页查询异常列表（防SQL注入）
+     * 按状态分组统计异常数量，与列表同口径
+     *
+     * @param supplierId 供应商 ID，为空表示不限供应商（管理端全量）
+     * @return 每行含 abnormalStatus 与 total
      */
-    Page<PurchaseOrderAbnormal> pageByStore(
-            Page<PurchaseOrderAbnormal> page,
-            @Param("storeId") Long storeId,
-            @Param("abnormalStatus") Integer abnormalStatus
-    );
-
-    /**
-     * 统计供应商异常数量（防SQL注入）
-     */
-    java.util.List<PurchaseOrderAbnormal> countBySupplierId(@Param("supplierId") Long supplierId);
-
-    /**
-     * 统计门店异常数量（防SQL注入）
-     */
-    java.util.List<PurchaseOrderAbnormal> countByStoreId(@Param("storeId") Long storeId);
-
-    /**
-     * 按异常状态分组统计数量
-     */
-    @Select("SELECT abnormal_status AS abnormalStatus, COUNT(*) AS total "
-            + "FROM purchase_order_abnormal WHERE deleted = 0 GROUP BY abnormal_status")
-    java.util.List<java.util.Map<String, Object>> countGroupByStatus();
+    List<Map<String, Object>> countGroupByStatus(@Param("supplierId") Long supplierId);
 
     /**
      * 统计指定时间之后新增的异常数量
+     *
+     * @param start      起始时间
+     * @param supplierId 供应商 ID，为空表示不限供应商（管理端全量）
+     * @return 新增数量
      */
-    @Select("SELECT COUNT(*) FROM purchase_order_abnormal WHERE deleted = 0 AND create_time >= #{start}")
-    long countCreatedSince(@Param("start") java.time.LocalDateTime start);
+    long countCreatedSince(@Param("start") LocalDateTime start, @Param("supplierId") Long supplierId);
 }

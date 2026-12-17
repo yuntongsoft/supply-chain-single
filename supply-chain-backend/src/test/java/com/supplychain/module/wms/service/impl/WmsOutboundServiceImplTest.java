@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -172,7 +173,7 @@ class WmsOutboundServiceImplTest {
         when(outboundItemMapper.selectList(any())).thenReturn(items);
         when(outboundOrderMapper.update(any(), any())).thenReturn(1);
 
-        withLogin(() -> service.cancel(ORDER_ID, null));
+        withLogin(() -> service.cancel(ORDER_ID));
 
         ArgumentCaptor<WmsStockRestoreDTO> restoreCaptor = ArgumentCaptor.forClass(WmsStockRestoreDTO.class);
         verify(stockRestoreSupport, times(2)).restore(restoreCaptor.capture());
@@ -184,7 +185,7 @@ class WmsOutboundServiceImplTest {
             assertEquals(ORDER_ID, restore.getOriginSourceId());
             assertEquals(OUTBOUND_NO, restore.getRestoreSourceNo());
             assertEquals(7L, restore.getOperatorId());
-            assertEquals("总部管理员", restore.getOperatorName());
+            assertEquals("后台管理员", restore.getOperatorName());
         }
         verifyNoInteractions(inventoryMovementSupport);
 
@@ -195,7 +196,7 @@ class WmsOutboundServiceImplTest {
         assertTrue(updateCaptor.getValue().getSqlSet().contains("status="));
         assertTrue(updateCaptor.getValue().getParamNameValuePairs()
                 .containsValue(StatusEnum.WmsOutboundStatus.CANCELLED.getValue()));
-        verify(notificationService).notifyOutboundCancelled(STORE_ID, OUTBOUND_NO);
+        verify(notificationService).notifyOutboundCancelled(OUTBOUND_NO, true);
         // 报损这类出库与往来无关，不能误冲供应商的应付
         verifyNoInteractions(ledgerSupport);
     }
@@ -217,7 +218,7 @@ class WmsOutboundServiceImplTest {
         when(outboundItemMapper.selectList(any())).thenReturn(List.of(first, second));
         when(outboundOrderMapper.update(any(), any())).thenReturn(1);
 
-        withLogin(() -> service.cancel(ORDER_ID, null));
+        withLogin(() -> service.cancel(ORDER_ID));
 
         ArgumentCaptor<WmsStockRestoreDTO> restoreCaptor = ArgumentCaptor.forClass(WmsStockRestoreDTO.class);
         verify(stockRestoreSupport, times(2)).restore(restoreCaptor.capture());
@@ -247,12 +248,12 @@ class WmsOutboundServiceImplTest {
         when(outboundItemMapper.selectList(any())).thenReturn(items);
         when(outboundOrderMapper.update(any(), any())).thenReturn(1);
 
-        withLogin(() -> service.cancel(ORDER_ID, null));
+        withLogin(() -> service.cancel(ORDER_ID));
 
         verify(ledgerSupport).reverseByKey(StatusEnum.LedgerEntryType.PURCHASE_RETURN.getValue(),
-                LedgerSupport.SRC_OUTBOUND_ITEM, 521L, 7L, "总部管理员", "采购退货出库单作废，恢复应付");
+                LedgerSupport.SRC_OUTBOUND_ITEM, 521L, 7L, "后台管理员", "采购退货出库单作废，恢复应付");
         verify(ledgerSupport).reverseByKey(StatusEnum.LedgerEntryType.PURCHASE_RETURN.getValue(),
-                LedgerSupport.SRC_OUTBOUND_ITEM, 522L, 7L, "总部管理员", "采购退货出库单作废，恢复应付");
+                LedgerSupport.SRC_OUTBOUND_ITEM, 522L, 7L, "后台管理员", "采购退货出库单作废，恢复应付");
     }
 
     @Test
@@ -263,26 +264,47 @@ class WmsOutboundServiceImplTest {
         when(outboundOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
         when(outboundOrderMapper.update(any(), any())).thenReturn(1);
 
-        withLogin(() -> service.cancel(ORDER_ID, null));
+        withLogin(() -> service.cancel(ORDER_ID));
 
         verifyNoInteractions(inventoryMovementSupport);
         verifyNoInteractions(stockRestoreSupport);
         verify(outboundItemMapper, never()).selectList(any());
-        verify(notificationService).notifyOutboundCancelled(STORE_ID, OUTBOUND_NO);
+        verify(notificationService).notifyOutboundCancelled(OUTBOUND_NO, false);
     }
 
+    /**
+     * 单店版只有配置门店的单据可作废：越店直接拒绝，不再按调用端渠道区分谁能作废
+     */
     @Test
-    void storeShouldNotCancelAlreadyOutboundOrder() {
+    void cancelShouldRejectOtherStoreOrder() {
         WmsOutboundServiceImpl service = newService();
         WmsOutboundOrder order = outboundOrder();
+        order.setStoreId(99L);
         when(outboundOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
 
-        BusinessException exception = assertThrows(BusinessException.class,
-                () -> withLogin(() -> service.cancel(ORDER_ID, STORE_ID)));
-        assertEquals("FORBIDDEN", exception.getErrorCode());
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.cancel(ORDER_ID));
+        assertEquals("STORE_SCOPE_DENIED", exception.getErrorCode());
         verifyNoInteractions(inventoryMovementSupport);
         verifyNoInteractions(stockRestoreSupport);
         verify(outboundOrderMapper, never()).update(any(), any());
+    }
+
+    /**
+     * 提交人自己撤回不算新消息，只有别人代作废才推通知
+     */
+    @Test
+    void cancelBySubmitterShouldNotNotify() {
+        WmsOutboundServiceImpl service = newService();
+        WmsOutboundOrder order = outboundOrder();
+        order.setStatus(StatusEnum.WmsOutboundStatus.PENDING_AUDIT.getValue());
+        order.setOperatorId(7L);
+        when(outboundOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
+        when(outboundOrderMapper.update(any(), any())).thenReturn(1);
+
+        withLogin(() -> service.cancel(ORDER_ID));
+
+        verify(notificationService, never()).notifyOutboundCancelled(any(), anyBoolean());
+        verify(notificationService, never()).notifyOutboundRejected(any(), any());
     }
 
     @Test
@@ -293,7 +315,7 @@ class WmsOutboundServiceImplTest {
         when(outboundOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.cancel(ORDER_ID, null));
+                () -> service.cancel(ORDER_ID));
         assertEquals("OUTBOUND_TRANSFER_LOCKED", exception.getErrorCode());
         verifyNoInteractions(inventoryMovementSupport);
         verifyNoInteractions(stockRestoreSupport);
@@ -309,7 +331,7 @@ class WmsOutboundServiceImplTest {
         when(outboundOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.cancel(ORDER_ID, null));
+                () -> service.cancel(ORDER_ID));
         assertEquals("OUTBOUND_TRANSFER_LOCKED", exception.getErrorCode());
         verifyNoInteractions(inventoryMovementSupport);
         verifyNoInteractions(stockRestoreSupport);
@@ -324,7 +346,7 @@ class WmsOutboundServiceImplTest {
         when(outboundOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.cancel(ORDER_ID, null));
+                () -> service.cancel(ORDER_ID));
         assertEquals("INVALID_STATUS", exception.getErrorCode());
         verifyNoInteractions(inventoryMovementSupport);
         verifyNoInteractions(stockRestoreSupport);
@@ -336,7 +358,17 @@ class WmsOutboundServiceImplTest {
                 new WmsOutboundSupport(outboundItemMapper, inboundItemMapper, inventoryMovementSupport,
                         stockRestoreSupport, ledgerSupport),
                 storeNameSupport, productSupport, notificationService,
-                new SingleStoreSupport(new SingleStoreProperties()));
+                new SingleStoreSupport(singleStore()));
+    }
+
+    /**
+     * 单店版运行期恒定这一家门店：开约束而不是打桩，才能连带跑通门店归一与越店拦截
+     */
+    private SingleStoreProperties singleStore() {
+        SingleStoreProperties properties = new SingleStoreProperties();
+        properties.setEnabled(true);
+        properties.setStoreId(STORE_ID);
+        return properties;
     }
 
     private WmsOutboundOrder outboundOrder() {
@@ -403,12 +435,12 @@ class WmsOutboundServiceImplTest {
         SysUser user = new SysUser();
         user.setId(7L);
         user.setUsername("admin");
-        user.setRealName("总部管理员");
+        user.setRealName("后台管理员");
         SaSession session = mock(SaSession.class);
         when(session.get("user")).thenReturn(user);
         MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class);
         stpUtil.when(StpUtil::isLogin).thenReturn(true);
-        stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(7L);
+        stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("u_7");
         stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
         return stpUtil;
     }

@@ -367,7 +367,7 @@ class FinanceBillServiceImplTest {
         withLogin(() -> service.cancel(BILL_ID));
 
         verify(ledgerSupport, times(1))
-                .reverse(6001L, 7L, "总部管理员", "结算单作废，冲回付款登记");
+                .reverse(6001L, 7L, "后台管理员", "结算单作废，冲回付款登记");
         verify(financeBillMapper).update(any(), any());
     }
 
@@ -496,12 +496,12 @@ class FinanceBillServiceImplTest {
         SysUser user = new SysUser();
         user.setId(7L);
         user.setUsername("admin");
-        user.setRealName("总部管理员");
+        user.setRealName("后台管理员");
         SaSession session = mock(SaSession.class);
         when(session.get("user")).thenReturn(user);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::isLogin).thenReturn(true);
-            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(7L);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("u_7");
             stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
             action.run();
         }

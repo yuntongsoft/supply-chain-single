@@ -8,10 +8,13 @@ import com.supplychain.common.dto.Result;
 import com.supplychain.module.purchase.dto.ReplenishmentGenerateResultDTO;
 import com.supplychain.module.purchase.dto.ReplenishmentPolicyDTO;
 import com.supplychain.module.purchase.dto.ReplenishmentSuggestionAdminDTO;
+import com.supplychain.module.purchase.dto.ReplenishmentSuggestionStoreDTO;
 import com.supplychain.module.purchase.service.ReplenishmentAdminService;
 import com.supplychain.module.purchase.service.ReplenishmentService;
+import com.supplychain.module.purchase.service.ReplenishmentSuggestionService;
 import com.supplychain.module.purchase.vo.ReplenishmentPolicySaveVO;
 import com.supplychain.module.purchase.vo.ReplenishmentQueryVO;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
@@ -48,6 +51,10 @@ public class ReplenishmentController {
 
     private final ReplenishmentService replenishmentService;
     private final ReplenishmentAdminService replenishmentAdminService;
+    /** 建议行读取与采纳状态维护，「按建议填充」取本店最新一轮建议 */
+    private final ReplenishmentSuggestionService replenishmentSuggestionService;
+    /** 单店边界，建议归属门店取自配置而非入参 */
+    private final SingleStoreSupport singleStoreSupport;
 
     @PostMapping("/generate")
     @SaCheckPermission("replenishment:generate")
@@ -64,6 +71,15 @@ public class ReplenishmentController {
     @Operation(summary = "补货建议分页")
     public Result<PageResult<ReplenishmentSuggestionAdminDTO>> list(PageParam param, ReplenishmentQueryVO query) {
         return Result.success(replenishmentAdminService.page(param, query));
+    }
+
+    /**
+     * 可填充建议：只取最新一轮测算里建议量大于 0 的行，与管理端全量分页回答的不是同一个问题
+     */
+    @GetMapping("/actionable")
+    @Operation(summary = "可填充的补货建议")
+    public Result<List<ReplenishmentSuggestionStoreDTO>> actionable() {
+        return Result.success(replenishmentSuggestionService.listForStore(singleStoreSupport.currentStoreId()));
     }
 
     @PostMapping("/{id}/ignore")

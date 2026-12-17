@@ -54,7 +54,7 @@
         <el-table-column prop="sourceNo" label="来源单号" min-width="170" show-overflow-tooltip />
         <el-table-column prop="supplierName" label="供应商" min-width="150" show-overflow-tooltip />
         <!-- 明细单位不统一（斤/箱/罐），跨行数量合计没有可比性，列表只给金额 -->
-        <el-table-column label="入库金额(元)" min-width="120" align="right">
+        <el-table-column v-if="canViewCost" label="入库金额(元)" min-width="120" align="right">
           <template #default="{ row }">{{ formatMoney(row.totalAmount) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="100" align="center">
@@ -113,7 +113,7 @@
         <el-descriptions-item label="来源单号">{{ current.sourceNo || '-' }}</el-descriptions-item>
         <el-descriptions-item label="供应商">{{ current.supplierName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="明细项数">{{ current.items?.length ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="入库金额">{{ formatMoney(current.totalAmount) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="入库金额">{{ formatMoney(current.totalAmount) }}</el-descriptions-item>
         <el-descriptions-item label="入库时间">{{ formatDateTimeMinute(current.inboundTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="登记时间">{{ formatDateTimeMinute(current.createTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="操作人">{{ current.operatorName || '-' }}</el-descriptions-item>
@@ -150,10 +150,10 @@
             </template>
           </el-table-column>
         </template>
-        <el-table-column label="单价(元)" width="100" align="right">
+        <el-table-column v-if="canViewCost" label="单价(元)" width="100" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.unitPrice) }}</template>
         </el-table-column>
-        <el-table-column label="金额(元)" width="110" align="right">
+        <el-table-column v-if="canViewCost" label="金额(元)" width="110" align="right">
           <template #default="{ row }">{{ formatMoney(row.amount) }}</template>
         </el-table-column>
         <template #empty>
@@ -191,6 +191,7 @@ import { formatDateTimeMinute } from '@/utils/date'
 import { formatMoney, formatQty, formatUnitPrice } from '@/utils/format'
 import { useDict } from '@/utils/dict'
 import { WMS_INBOUND_STATUS_TAGS, getStatusTagType } from '@/utils/status'
+import { useCostView } from '@/utils/useCostView'
 
 interface WmsInboundItem {
   id?: number
@@ -237,6 +238,7 @@ interface InboundQuery {
 
 const route = useRoute()
 const { getDictLabel, getDictItems, getBuiltinDictItems } = useDict()
+const { canViewCost } = useCostView()
 
 const loading = ref(false)
 const detailVisible = ref(false)

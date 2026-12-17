@@ -68,8 +68,8 @@
         <el-table-column label="商品数" width="80" align="center">
           <template #default="{ row }">{{ row.items?.length || 0 }}</template>
         </el-table-column>
-        <el-table-column label="总金额(元)" min-width="130" align="right">
-          <template #default="{ row }">{{ formatAmount(row.totalAmount) }}</template>
+        <el-table-column v-if="canViewCost" label="总金额(元)" min-width="130" align="right">
+          <template #default="{ row }">{{ formatMoney(row.totalAmount) }}</template>
         </el-table-column>
         <el-table-column label="状态" min-width="110" align="center">
           <template #default="{ row }">
@@ -123,7 +123,7 @@
                   </el-tag>
                 </div>
                 <div class="order-info"><span>商品数</span><span>{{ item.items?.length || 0 }} 种</span></div>
-                <div class="order-info"><span>总金额</span><span class="amount">{{ formatAmount(item.totalAmount) }}</span></div>
+                <div v-if="canViewCost" class="order-info"><span>总金额</span><span class="amount">{{ formatMoney(item.totalAmount) }}</span></div>
                 <div class="order-info"><span>创建时间</span><span>{{ formatDateTimeMinute(item.createTime) || '-' }}</span></div>
               </div>
               <div class="order-card-footer">
@@ -189,8 +189,11 @@ import { purchaseOrderApi } from '@/api'
 import type { PurchaseOrder, PurchaseOrderStatistics } from './types'
 import { useDict } from '@/utils/dict'
 import { formatDateTimeMinute } from '@/utils/date'
+import { formatMoney } from '@/utils/format'
+import { useCostView } from '@/utils/useCostView'
 
 const { getDictLabel, getDictItems } = useDict()
+const { canViewCost } = useCostView()
 const route = useRoute()
 
 const loading = ref(false)
@@ -246,10 +249,6 @@ const cardKey = (card: { statuses: string[] }) => card.statuses.join(',')
 
 // CARD_META 里带的是图标组件，ref() 深响应会把组件变成 proxy 触发告警，改 shallowRef
 const statCards = shallowRef(CARD_META.map((meta) => ({ ...meta, value: 0 })))
-
-/** 金额统一两位小数 + 千分位，空值显示 0.00 */
-const formatAmount = (value?: number) =>
-  `¥${(value ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
 
 /** 履约状态 → Element Plus 标签色，未知状态回落 info */
 const statusTagType = (status?: string) => getStatusTagType(PURCHASE_ORDER_STATUS_TAGS, status)

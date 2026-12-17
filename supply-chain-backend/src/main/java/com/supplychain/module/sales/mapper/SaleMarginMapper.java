@@ -29,7 +29,6 @@ public interface SaleMarginMapper {
             "FROM sale_order_item i",
             "JOIN sale_order o ON o.id = i.order_id AND o.deleted = 0 AND o.status = '0'",
             "WHERE i.deleted = 0",
-            "<if test='storeId != null'>AND o.store_id = #{storeId}</if>",
             "<if test='startTime != null'>AND o.sale_time &gt;= #{startTime}</if>",
             "<if test='endTime != null'>AND o.sale_time &lt;= #{endTime}</if>",
             "<if test='keyword != null and keyword != \"\"'>",
@@ -37,8 +36,7 @@ public interface SaleMarginMapper {
             "</if>",
             "GROUP BY o.store_id, i.product_id",
             "</script>"})
-    List<SaleMarginAggDTO> selectSalesAgg(@Param("storeId") Long storeId,
-                                          @Param("keyword") String keyword,
+    List<SaleMarginAggDTO> selectSalesAgg(@Param("keyword") String keyword,
                                           @Param("startTime") LocalDateTime startTime,
                                           @Param("endTime") LocalDateTime endTime);
 
@@ -54,7 +52,6 @@ public interface SaleMarginMapper {
             "FROM sale_return_item i",
             "JOIN sale_return_order o ON o.id = i.return_order_id AND o.deleted = 0 AND o.status = '0'",
             "WHERE i.deleted = 0",
-            "<if test='storeId != null'>AND o.store_id = #{storeId}</if>",
             "<if test='startTime != null'>AND o.return_time &gt;= #{startTime}</if>",
             "<if test='endTime != null'>AND o.return_time &lt;= #{endTime}</if>",
             "<if test='keyword != null and keyword != \"\"'>",
@@ -62,8 +59,7 @@ public interface SaleMarginMapper {
             "</if>",
             "GROUP BY o.store_id, i.product_id",
             "</script>"})
-    List<SaleMarginAggDTO> selectReturnsAgg(@Param("storeId") Long storeId,
-                                            @Param("keyword") String keyword,
+    List<SaleMarginAggDTO> selectReturnsAgg(@Param("keyword") String keyword,
                                             @Param("startTime") LocalDateTime startTime,
                                             @Param("endTime") LocalDateTime endTime);
 }

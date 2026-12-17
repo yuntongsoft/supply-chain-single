@@ -55,14 +55,12 @@
 
       <view class="sec">
         <text class="sec-title">七、政策更新</text>
-        <text class="sec-p">我们可能会不时更新本隐私政策。更新后的政策自发布之日起生效。我们将通过应用内公告或邮件通知您重大变更。</text>
+        <text class="sec-p">我们可能会不时更新本隐私政策。更新后的政策自发布之日起生效，重大变更通过应用内消息通知您。</text>
       </view>
 
       <view class="sec">
         <text class="sec-title">八、联系我们</text>
-        <text class="sec-p">如您对本隐私政策有任何疑问，请通过以下方式联系我们：</text>
-        <text class="sec-p">客服电话：18252040633</text>
-        <text class="sec-p">服务邮箱：yuntongsoft@qq.com</text>
+        <text class="sec-p">如您对本隐私政策有任何疑问，或需要查阅、更正、删除您的个人信息，请联系平台管理员。</text>
       </view>
     </view>
 

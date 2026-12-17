@@ -13,6 +13,6 @@ import lombok.Data;
 @Schema(description = "门店库存汇总")
 public class WmsInventorySummaryDTO {
 
-    @Schema(description = "在库商品种类数，按库存行计数")
+    @Schema(description = "在库商品种类数，同商品多批次只计一次")
     private Integer productCount;
 }

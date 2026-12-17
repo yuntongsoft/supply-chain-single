@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理后台 - 入库单 Controller
+ * 入库单 Controller
+ * 管理后台与门店小程序共用这一组接口：入库由收货确认自动生成，两端都只查询与作废；
+ * 成本与单价是否下发由 wmsCost:view 决定
  *
  * @author supply-chain
  * @since 2026-11-18
@@ -44,7 +46,7 @@ public class WmsInboundAdminController {
     @GetMapping("/{id}")
     @Operation(summary = "入库单详情")
     public Result<WmsInboundOrderDTO> detail(@PathVariable Long id) {
-        return Result.success(wmsInboundService.detail(id, null));
+        return Result.success(wmsInboundService.detail(id));
     }
 
     @PostMapping("/{id}/cancel")

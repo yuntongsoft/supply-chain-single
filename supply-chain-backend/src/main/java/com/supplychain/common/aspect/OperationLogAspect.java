@@ -202,7 +202,7 @@ public class OperationLogAspect {
     private OperatorSnapshot currentOperator(JoinPoint joinPoint) {
         try {
             if (StpUtil.isLogin()) {
-                return new OperatorSnapshot(StpUtil.getLoginIdAsLong(),
+                return new OperatorSnapshot(LoginUserUtil.getOperatorId(),
                         LoginUserUtil.getUsername(), LoginUserUtil.getSource());
             }
         } catch (Exception e) {
@@ -223,7 +223,7 @@ public class OperationLogAspect {
             if (!StpUtil.isLogin()) {
                 return null;
             }
-            return new OperatorSnapshot(StpUtil.getLoginIdAsLong(),
+            return new OperatorSnapshot(LoginUserUtil.getOperatorId(),
                     LoginUserUtil.getUsername(), LoginUserUtil.getSource());
         } catch (Exception e) {
             return null;
@@ -262,9 +262,6 @@ public class OperationLogAspect {
             return null;
         }
         String uri = request.getRequestURI();
-        if (uri.startsWith("/api/store/")) {
-            return "store";
-        }
         if (uri.startsWith("/api/supplier/")) {
             return "supplier";
         }

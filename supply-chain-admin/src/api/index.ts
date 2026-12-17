@@ -249,14 +249,19 @@ export const purchaseOrderApi = {
   getFulfillmentProgress(id: number) {
     return request.get(`/purchase-order/${id}/fulfillment-progress`)
   },
-  /** 采购单全部门店收货记录：直配单看各门店实收、破损与差异原因 */
+  /** 采购单收货记录：实收、破损与差异原因 */
   getReceivings(id: number) {
-    return request.get(`/purchase-order/${id}/receivings`)
+    return request.get(`/receiving/${id}/records`)
   },
   getStatistics() {
     return request.get('/purchase-order/statistics')
   },
-  preEditUpdate(data: { orderId: number; expectedDate?: string; remark?: string; items?: Array<{ id: number; unitPrice: number }> }) {
+  preEditUpdate(data: {
+    orderId: number
+    expectedDate?: string
+    remark?: string
+    items?: Array<{ id: number; unitPrice?: number }>
+  }) {
     return request.post('/purchase-order/pre-edit-update', data)
   },
   // 可直接采购的要货单：需求已买满或已进询价流程的单不在列表里
@@ -572,12 +577,12 @@ export const logApi = {
 }
 
 // ==================== 门店仓储 WMS ====================
+// 单店版门店恒为配置的唯一门店，查询与写入都不接受 storeId
 export const wmsApi = {
-  getInventoryList(params?: PageParam & { storeId?: number; keyword?: string; batchNo?: string }) {
+  getInventoryList(params?: PageParam & { keyword?: string; batchNo?: string }) {
     return request.get('/wms/inventory/list', { params })
   },
   getInventoryLogList(params?: PageParam & {
-    storeId?: number
     productId?: number
     changeType?: string
     startTime?: string
@@ -595,7 +600,6 @@ export const wmsApi = {
     return request.get('/wms/expiry-warning/summary', { params })
   },
   getInboundList(params?: PageParam & {
-    storeId?: number
     inboundType?: string
     status?: string
     keyword?: string
@@ -611,7 +615,6 @@ export const wmsApi = {
     return request.post(`/wms/inbound/${id}/cancel`)
   },
   getOutboundList(params?: PageParam & {
-    storeId?: number
     outboundType?: string
     status?: string
     keyword?: string
@@ -624,7 +627,6 @@ export const wmsApi = {
     return request.get(`/wms/outbound/${id}`)
   },
   createOutbound(data: {
-    storeId?: number
     outboundType: string
     orderId?: number
     evidenceImages?: string
@@ -639,8 +641,11 @@ export const wmsApi = {
   cancelOutbound(id: number) {
     return request.post(`/wms/outbound/${id}/cancel`)
   },
+  // 出库凭证只允许按单据归属校验后取址，不走通用文件预览接口
+  getOutboundPreviewUrl(orderId: number, id: number) {
+    return request.get('/wms/outbound/material/getFilePreviewUrl', { params: { orderId, id } })
+  },
   getStocktakeList(params?: PageParam & {
-    storeId?: number
     stocktakeType?: string
     status?: string
     keyword?: string
@@ -653,7 +658,6 @@ export const wmsApi = {
     return request.get(`/wms/stocktake/${id}`)
   },
   createStocktake(data: {
-    storeId?: number
     stocktakeType: string
     checkDate?: string
     remark?: string
@@ -786,21 +790,13 @@ export const systemApi = {
   deleteConfig(id: number) {
     return request.delete(`/system/config/${id}`)
   },
-  // 消息通知
-  getNotificationList(params: { keyword?: string; isRead?: string; notifyType?: string; receiverType?: string } & PageParam) {
+  // 消息通知：/list 是全量投递记录，已读状态由收件人在小程序端自己清
+  getNotificationList(params: { keyword?: string; isRead?: string; notifyType?: string } & PageParam) {
     return request.get('/system/notification/list', { params })
   },
-  // 简化发送通知（支持 all/store/supplier 接收范围）
+  // 简化发送通知（receiverType: all-全部 / 0-门店员工 / 1-供应商账号）
   sendNotice(data: { title: string; content: string; notifyCode?: string; receiverType?: string; receiverIds?: number[] }) {
     return request.post('/system/notification/send-notice', data)
-  },
-  // 后台无「当前接收人」概念，标记已读按消息 id 直接操作
-  markNotificationRead(id: number) {
-    return request.post(`/system/notification/${id}/read`)
-  },
-  // 按当前筛选条件批量标记已读（keyword/notifyType 与列表同口径）
-  markAllNotificationRead(params?: { receiverType?: string; notifyType?: string; keyword?: string }) {
-    return request.post('/system/notification/read-all', null, { params })
   },
   // 消息通知配置
   getNoticeConfigList(params?: { noticeType?: string; keyword?: string } & PageParam) {
@@ -863,7 +859,6 @@ export interface SaleImportPreview {
 
 export const saleApi = {
   getOrderList(params?: PageParam & {
-    storeId?: number
     status?: string
     sourceType?: string
     keyword?: string
@@ -876,7 +871,6 @@ export const saleApi = {
     return request.get(`/sales/order/${id}`)
   },
   createOrder(data: {
-    storeId?: number
     saleTime?: string
     discountAmount?: number
     remark?: string
@@ -905,7 +899,6 @@ export const saleApi = {
     })
   },
   getReturnList(params?: PageParam & {
-    storeId?: number
     status?: string
     keyword?: string
     startTime?: string
@@ -929,7 +922,6 @@ export const saleApi = {
     return request.post(`/sales/return/${id}/cancel`)
   },
   getMarginReport(params?: {
-    storeId?: number
     keyword?: string
     startTime?: string
     endTime?: string

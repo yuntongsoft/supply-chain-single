@@ -1,6 +1,6 @@
 <template>
   <div class="notice-config-page">
-    <PageHeader title="消息通知配置" description="配置业务流程中各类通知的触发规则及推送渠道（短信、系统站内信、邮件）" />
+    <PageHeader title="消息通知配置" description="配置业务流程中各类通知的触发规则与推送渠道：站内信已接通，短信与邮件渠道尚未接入网关" />
 
     <ContentCard>
       <FilterBar>
@@ -205,13 +205,19 @@ const filter = reactive({
   keyword: ''
 })
 
+/**
+ * 渠道默认值，与 `sys_notice_config` 的列默认值和后端 save() 的兜底同一套口径：
+ * 站内信默认开启，短信与邮件尚未接网关，默认开着等于给管理员一个不生效的开关
+ */
+const CHANNEL_DEFAULTS = { smsEnabled: '1', sysEnabled: '0', emailEnabled: '1' }
+
 const initFormData = (): SysNoticeConfig => ({
   noticeName: '',
   noticeCode: '',
   noticeType: 'business',
-  smsEnabled: "0",
-  sysEnabled: "0",
-  emailEnabled: "0",
+  smsEnabled: CHANNEL_DEFAULTS.smsEnabled,
+  sysEnabled: CHANNEL_DEFAULTS.sysEnabled,
+  emailEnabled: CHANNEL_DEFAULTS.emailEnabled,
   triggerRule: '',
   remark: '',
   status: "0"
@@ -288,9 +294,9 @@ const showDialog = (row?: SysNoticeConfig) => {
       noticeName: row.noticeName,
       noticeCode: row.noticeCode,
       noticeType: row.noticeType || 'business',
-      smsEnabled: row.smsEnabled ?? "0",
-      sysEnabled: row.sysEnabled ?? "0",
-      emailEnabled: row.emailEnabled ?? "0",
+      smsEnabled: row.smsEnabled ?? CHANNEL_DEFAULTS.smsEnabled,
+      sysEnabled: row.sysEnabled ?? CHANNEL_DEFAULTS.sysEnabled,
+      emailEnabled: row.emailEnabled ?? CHANNEL_DEFAULTS.emailEnabled,
       triggerRule: row.triggerRule || '',
       remark: row.remark || '',
       status: row.status ?? "0"

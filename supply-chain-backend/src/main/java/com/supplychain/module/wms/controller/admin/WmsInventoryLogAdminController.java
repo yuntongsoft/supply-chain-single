@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理后台 - 库存流水 Controller
+ * 库存流水 Controller
+ * 管理后台与门店小程序共用这一组接口，成本与单价是否下发由 wmsCost:view 决定
  *
  * @author supply-chain
  * @since 2026-11-18

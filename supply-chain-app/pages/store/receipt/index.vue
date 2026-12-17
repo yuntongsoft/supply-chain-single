@@ -161,40 +161,6 @@
                 </picker>
               </view>
             </view>
-
-            <!-- 包装物核对（仅约定了包装物时显示） -->
-            <view v-if="item.containerQuantity || item.containerDepositPrice || item.grossWeight || item.netWeight" class="pack-block">
-              <text class="pack-head">{{ isOrderReceived(order) ? '包装物核对信息' : '包装物核对' }}</text>
-              <view v-if="item.containerQuantity" class="pack-row">
-                <text class="pack-label">包装物数量</text>
-                <text class="pack-agreed">约定 {{ item.containerQuantity }}</text>
-                <template v-if="isOrderReceived(order)">
-                  <text class="pack-actual">实收 {{ item.actualContainerQuantity || '-' }}</text>
-                </template>
-                <input v-else class="pack-input" type="digit" v-model="item.actualContainerQuantity" placeholder="实际" />
-              </view>
-              <view v-if="item.grossWeight" class="pack-row">
-                <text class="pack-label">毛重(kg)</text>
-                <text class="pack-agreed">约定 {{ item.grossWeight }}</text>
-                <template v-if="isOrderReceived(order)">
-                  <text class="pack-actual">实收 {{ item.actualGrossWeight || '-' }}</text>
-                </template>
-                <input v-else class="pack-input" type="digit" v-model="item.actualGrossWeight" placeholder="实际" />
-              </view>
-              <view v-if="item.netWeight" class="pack-row">
-                <text class="pack-label">皮重(kg)</text>
-                <text class="pack-agreed">约定 {{ item.netWeight }}</text>
-                <template v-if="isOrderReceived(order)">
-                  <text class="pack-actual">实收 {{ item.actualNetWeight || '-' }}</text>
-                </template>
-                <input v-else class="pack-input" type="digit" v-model="item.actualNetWeight" placeholder="实际" />
-              </view>
-              <view v-if="item.containerDepositPrice" class="pack-row">
-                <text class="pack-label">押金单价</text>
-                <text class="pack-agreed">¥{{ item.containerDepositPrice }}/个</text>
-                <text v-if="item.actualContainerQuantity" class="pack-deposit">押金 ¥{{ (parseFloat(item.actualContainerQuantity || 0) * parseFloat(item.containerDepositPrice || 0)).toFixed(2) }}</text>
-              </view>
-            </view>
           </view>
         </view>
 
@@ -226,9 +192,9 @@
             ></textarea>
           </view>
 
-          <view class="card-foot">
-            <view class="btn-line" @tap="handleReportAbnormal(order)">异常反馈</view>
-            <view class="btn-primary" @tap="handleConfirmReceive(order)">确认收货</view>
+          <view class="card-foot" v-if="canReceive() || canReportAbnormal()">
+            <view class="btn-line" v-if="canReportAbnormal()" @tap="handleReportAbnormal(order)">异常反馈</view>
+            <view class="btn-primary" v-if="canReceive()" @tap="handleConfirmReceive(order)">确认收货</view>
           </view>
         </template>
 
@@ -266,6 +232,7 @@ import CustomTabBar from '../../../components/CustomTabBar.vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import { getPendingReceivingList, confirmReceiving } from '../../../utils/store-receipt-api'
 import { getDictLabel } from '../../../utils/dict'
+import { hasPerm } from '../../../utils/perm.js'
 import { STORE_RECEIPT_FILTERS } from '../../../utils/status.js'
 
 const tabBarRef = ref(null)
@@ -283,6 +250,11 @@ const tabs = ref([{ label: '全部', status: null }, ...STORE_RECEIPT_FILTERS])
 
 // 待收货订单列表
 const receiveOrders = ref([])
+
+// 两个操作各自走一个写接口，按钮按该接口的权限码出现：
+// 只负责理货的账号看不到点了就 403 的按钮
+const canReceive = () => hasPerm('purchaseOrder:receive')
+const canReportAbnormal = () => hasPerm('purchaseOrder:abnormal:submit')
 
 function getDictLabelStr(categoryCode, value){
   return getDictLabel(categoryCode, value, value)
@@ -364,9 +336,6 @@ function abnormalText(order) {
 function snapshotEditable(item) {
   return {
     actualQty: item.actualQty,
-    actualContainerQuantity: item.actualContainerQuantity,
-    actualGrossWeight: item.actualGrossWeight,
-    actualNetWeight: item.actualNetWeight,
     qualityStatus: item.qualityStatus,
     damagedQuantity: item.damagedQuantity,
     diffReason: item.diffReason,
@@ -412,10 +381,6 @@ function applyDrafts(orders, drafts) {
   })
 }
 
-/**
- * 加载待收货列表
- * @param {boolean} isLoadMore - 是否为加载更多
- */
 async function fetchPendingList(isLoadMore = false) {
   if (isLoadMore) {
     if (loadingMore.value || !hasMore.value) return
@@ -461,10 +426,6 @@ async function fetchPendingList(isLoadMore = false) {
             actualQty: initialActualQty(item),
             // 发货数量（供应商配货时填写，默认等于采购数量）
             shippedQuantity: item.shippedQuantity ?? item.quantity ?? 0,
-            // 包装物核对字段：优先使用后端返回的实际值，未收货时默认带入约定值（供应商配货时填写）
-            actualContainerQuantity: item.actualContainerQuantity ?? item.containerQuantity ?? '',
-            actualGrossWeight: item.actualGrossWeight ?? item.grossWeight ?? '',
-            actualNetWeight: item.actualNetWeight ?? item.netWeight ?? '',
             // 验收结果：已收货按落库的破损/异常结果回显，未收货默认合格
             qualityStatus: Number(item.damagedQuantity) > 0 || String(item.receivingResult) === '1'
                 ? 'UNQUALIFIED' : 'QUALIFIED',
@@ -756,11 +717,7 @@ async function handleConfirmReceive(order) {
                   ? null : parseFloat(item.damagedQuantity),
               diffReason: item.diffReason || null,
               // 生产日期选填，不填则入库时不算有效期
-              productionDate: item.productionDate || null,
-              // 包装物核对数据
-              actualContainerQuantity: item.actualContainerQuantity ? parseFloat(item.actualContainerQuantity) : null,
-              actualGrossWeight: item.actualGrossWeight ? parseFloat(item.actualGrossWeight) : null,
-              actualNetWeight: item.actualNetWeight ? parseFloat(item.actualNetWeight) : null
+              productionDate: item.productionDate || null
             })),
             remark: order.remark || ''
           }
@@ -1188,65 +1145,6 @@ onShow(onPageShow)
 }
 
 .accept-picker.placeholder { color: #9aa3b2; }
-
-/* 包装物核对 */
-.pack-block {
-  margin-top: 16rpx;
-  padding: 16rpx 20rpx;
-  background: #f8f9fb;
-  border-radius: 16rpx;
-}
-
-.pack-head {
-  display: block;
-  font-size: 22rpx;
-  font-weight: 600;
-  color: #4b5563;
-}
-
-.pack-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16rpx;
-  margin-top: 12rpx;
-}
-
-.pack-label {
-  width: 140rpx;
-  flex-shrink: 0;
-  font-size: 22rpx;
-  color: #8a94a6;
-}
-
-.pack-agreed {
-  font-size: 22rpx;
-  color: #9aa3b2;
-}
-
-.pack-actual {
-  font-size: 22rpx;
-  font-weight: 500;
-  color: #0e9f6e;
-}
-
-.pack-deposit {
-  margin-left: auto;
-  font-size: 22rpx;
-  font-weight: 500;
-  color: #b45309;
-}
-
-.pack-input {
-  width: 120rpx;
-  height: 52rpx;
-  background: #fff;
-  border: 1rpx solid #e5e9f0;
-  border-radius: 999rpx;
-  text-align: center;
-  font-size: 22rpx;
-  color: #1f2937;
-}
 
 /* 配送提示 */
 .tip-row {

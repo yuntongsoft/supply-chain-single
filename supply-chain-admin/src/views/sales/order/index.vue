@@ -311,9 +311,9 @@
         <el-descriptions-item label="折前金额">{{ formatMoney(current.grossAmount) }}</el-descriptions-item>
         <el-descriptions-item label="折扣">{{ formatMoney(current.discountAmount) }}</el-descriptions-item>
         <el-descriptions-item label="净销售额">{{ formatMoney(current.netAmount) }}</el-descriptions-item>
-        <el-descriptions-item label="销售成本">{{ formatMoney(current.totalCostAmount) }}</el-descriptions-item>
-        <el-descriptions-item label="毛利">{{ formatMoney(grossProfit) }}</el-descriptions-item>
-        <el-descriptions-item label="毛利率">{{ grossProfitRate }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="销售成本">{{ formatMoney(current.totalCostAmount) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="毛利">{{ formatMoney(grossProfit) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="毛利率">{{ grossProfitRate }}</el-descriptions-item>
         <el-descriptions-item label="登记人">{{ current.operatorName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="登记时间">{{ formatDateTimeMinute(current.createTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="作废时间">{{ formatDateTimeMinute(current.voidTime) || '-' }}</el-descriptions-item>
@@ -341,10 +341,10 @@
         <el-table-column label="净销售额" width="100" align="right">
           <template #default="{ row }">{{ formatMoney(row.netAmount) }}</template>
         </el-table-column>
-        <el-table-column label="成本单价" width="100" align="right">
+        <el-table-column v-if="canViewCost" label="成本单价" width="100" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.costUnit) }}</template>
         </el-table-column>
-        <el-table-column label="成本金额" width="100" align="right">
+        <el-table-column v-if="canViewCost" label="成本金额" width="100" align="right">
           <template #default="{ row }">{{ formatMoney(row.costAmount) }}</template>
         </el-table-column>
         <el-table-column label="已退数量" width="90" align="right">
@@ -390,6 +390,7 @@ import RemoteSelect from '@/components/RemoteSelect.vue'
 import { formatDateTimeMinute } from '@/utils/date'
 import { formatMoney, formatQty, formatUnitPrice } from '@/utils/format'
 import { useDict } from '@/utils/dict'
+import { useCostView } from '@/utils/useCostView'
 
 interface SaleItem {
   id?: number
@@ -459,6 +460,7 @@ interface ImportResult {
 }
 
 const { getDictLabel, getDictItems, getBuiltinDictItems } = useDict()
+const { canViewCost } = useCostView()
 
 const loading = ref(false)
 const submitting = ref(false)

@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * 盘点单登记入参
- * 管理端与门店端共用；门店端的 storeId 由登录态覆盖，账面数量由后端按库存行取，不接受前端传入
+ * 管理后台与门店小程序共用，门店恒为配置的唯一门店、发起渠道取会话来源，
+ * 账面数量由后端按库存行取，都不接受入参指定
  *
  * @author supply-chain
  * @since 2026-11-21
@@ -17,9 +18,6 @@ import java.util.List;
 @Data
 @Schema(description = "盘点单登记入参")
 public class WmsStocktakeSaveVO {
-
-    @Schema(description = "门店ID，管理端必填；门店端由登录态决定")
-    private Long storeId;
 
     @Schema(description = "盘点类型：0-全盘（按门店仓在库商品自动生成明细，items 忽略）1-抽盘")
     private String stocktakeType;

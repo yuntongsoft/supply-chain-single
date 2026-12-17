@@ -7,6 +7,8 @@ import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.dto.Result;
 import com.supplychain.module.product.dto.ProductBindingListDTO;
 import com.supplychain.module.product.vo.ProductBindingSaveVO;
+import com.supplychain.module.product.dto.ProductCategorySimpleDTO;
+import com.supplychain.module.product.dto.ProductSimpleDTO;
 import com.supplychain.module.product.dto.ProductSupplierBindingDTO;
 import com.supplychain.module.product.entity.Product;
 import com.supplychain.module.product.entity.ProductCategory;
@@ -64,6 +66,16 @@ public class ProductController {
         return Result.success(productCategoryService.page(param, keyword));
     }
 
+    /**
+     * 分类平铺选项：单据页按分类筛商品时只需要 ID 与名称，不需要分页与统计
+     */
+    @GetMapping("/category/options")
+    @SaCheckPermission("product:category:view")
+    @Operation(summary = "商品分类选项列表")
+    public Result<List<ProductCategorySimpleDTO>> categoryOptions() {
+        return Result.success(productCategoryService.getCategoryList());
+    }
+
     @PostMapping("/category/save")
     @SaCheckPermission("product:category:edit")
     @Operation(summary = "新增商品分类")
@@ -108,6 +120,15 @@ public class ProductController {
     @Operation(summary = "获取商品详情")
     public Result<Product> detail(@PathVariable Long id) {
         return Result.success(productService.getById(id));
+    }
+
+    @GetMapping("/options")
+    @SaCheckPermission("product:list:view")
+    @Operation(summary = "选品下拉分页（仅启用商品，字段精简）")
+    public Result<PageResult<ProductSimpleDTO>> options(@Valid PageParam param,
+                                                        @RequestParam(required = false) Long categoryId,
+                                                        @RequestParam(required = false) String keyword) {
+        return Result.success(productService.pageOptions(param, categoryId, keyword));
     }
 
     @PostMapping("/save")

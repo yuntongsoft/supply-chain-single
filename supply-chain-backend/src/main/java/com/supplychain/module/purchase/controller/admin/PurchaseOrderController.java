@@ -17,6 +17,7 @@ import com.supplychain.module.purchase.vo.ManualPurchaseOrderVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderAuditVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderCreateVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderPreEditVO;
+import com.supplychain.module.purchase.vo.PurchaseOrderQueryVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -68,13 +69,8 @@ public class PurchaseOrderController {
     @GetMapping("/list")
     @Operation(summary = "采购单列表")
     public Result<PageResult<PurchaseOrderAdminDTO>> list(@Valid PageParam param,
-                                                          @RequestParam(required = false) String status,
-                                                          @RequestParam(required = false) String statuses,
-                                                          @RequestParam(required = false) String keyword,
-                                                          @RequestParam(required = false) String createTimeStart,
-                                                          @RequestParam(required = false) String createTimeEnd,
-                                                          @RequestParam(required = false) Long supplierId) {
-        return Result.success(purchaseOrderService.page(param, status, statuses, keyword, createTimeStart, createTimeEnd, supplierId));
+                                                          @ModelAttribute PurchaseOrderQueryVO query) {
+        return Result.success(purchaseOrderService.page(param, query));
     }
 
     @GetMapping("/{id}")
@@ -112,6 +108,13 @@ public class PurchaseOrderController {
     @Operation(summary = "预编辑更新采购单")
     @OperationLog(module = "采购管理", operationType = "修改", description = "预编辑更新采购单，订单ID: #{#vo.orderId}")
     public Result<Void> preEditUpdate(@Valid @RequestBody PurchaseOrderPreEditVO vo) {
+        // 预编辑读到的单价已被成本门禁抹空，没有 wmsCost:view 的角色提交价格只会把采购价写成 0，
+        // 因此带价格的预编辑与定标改价一样要另过动作码
+        boolean priceSubmitted = vo.getItems() != null && vo.getItems().stream()
+                .anyMatch(item -> item.getUnitPrice() != null);
+        if (priceSubmitted) {
+            StpUtil.checkPermission("wmsCost:view");
+        }
         log.info("[采购单预编辑] 收到更新请求，订单ID: {}", vo.getOrderId());
         purchaseOrderService.preEditUpdate(vo);
         log.info("[采购单预编辑] 更新成功，订单ID: {}", vo.getOrderId());

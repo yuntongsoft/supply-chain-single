@@ -39,12 +39,6 @@ public class PendingReceivingItemDTO {
     @Schema(description = "实际发货数量")
     private BigDecimal shippedQuantity;
 
-    @Schema(description = "单价")
-    private BigDecimal unitPrice;
-
-    @Schema(description = "小计金额")
-    private BigDecimal subtotal;
-
     @Schema(description = "明细收货状态：0-待收货 1-已收货 2-部分收货 3-异常")
     private String pickingStatus;
 

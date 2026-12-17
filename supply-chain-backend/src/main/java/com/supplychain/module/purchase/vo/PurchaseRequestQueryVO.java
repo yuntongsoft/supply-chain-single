@@ -15,11 +15,6 @@ import java.time.LocalDateTime;
 public class PurchaseRequestQueryVO {
 
     /**
-     * 门店ID
-     */
-    private Long storeId;
-
-    /**
      * 关键词（要货单号）
      */
     private String keyword;
@@ -33,6 +28,11 @@ public class PurchaseRequestQueryVO {
      * 紧急程度
      */
     private String urgency;
+
+    /**
+     * 只取门店尚未查看过驳回原因的驳回单，用于门店首页待办清零
+     */
+    private Integer rejectedUnread;
 
     /**
      * 开始时间

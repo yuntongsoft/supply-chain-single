@@ -37,7 +37,7 @@
     </view>
 
     <!-- ========== 新建要货（上浮卡） ========== -->
-    <view v-if="hasPerm('purchaseRequest:view')" class="quick-card">
+    <view v-if="canCreateRequest()" class="quick-card">
       <view class="quick-cta" hover-class="quick-cta-hover" :hover-stay-time="60" @tap="goNewOrder">
         <view class="cta-left">
           <text class="cta-title">新建要货单</text>
@@ -67,7 +67,7 @@
           <view class="go-caret"></view>
         </view>
         <view v-if="!todos.length" class="todo-empty">
-          <text>{{ canSeePurchase() ? '没有待处理事项，可以去提交一张要货单' : '没有待处理事项' }}</text>
+          <text>{{ canCreateRequest() ? '没有待处理事项，可以去提交一张要货单' : '没有待处理事项' }}</text>
         </view>
       </view>
     </view>
@@ -89,7 +89,7 @@
     </view>
 
     <!-- ========== 未完结的要货：完整清单在「要货」tab，这里只留最近几张 ========== -->
-    <view class="section" v-if="canSeePurchase() && recentRequests.length">
+    <view class="section" v-if="canSeeRequest() && recentRequests.length">
       <view class="sec-head">
         <text class="sec-title">进行中的要货</text>
         <view class="sec-more" @tap="openPage('/pages/store/index/index')">
@@ -130,8 +130,11 @@ import {
   getUnreadCount
 } from '../../../utils/store-api'
 import { getPendingReceivingList } from '../../../utils/store-receipt-api'
+import { abnormalBuckets } from '../../../utils/abnormal.js'
 import { getDictLabel } from '../../../utils/dict'
-import { hasPerm, hasAnyPerm } from '../../../utils/perm.js'
+import { purchaseOrderProgressBuckets } from '../../../utils/status.js'
+import { hasPerm } from '../../../utils/perm.js'
+import { userInfo } from '../../../utils/session.js'
 import {
   STORE_TAB_PATHS,
   applyStatusBar,
@@ -153,11 +156,8 @@ const heroActionsStyle = ref(getHeaderActionsStyle())
 const statusPadStyle = ref(getStatusPadStyle())
 const heroRowStyle = ref(getHeaderRowStyle())
 
-// 门店名取登录时写入的 userInfo 快照，首页不再为它单独发一次 getStoreInfo
-const currentStore = computed(() => {
-  const u = uni.getStorageSync('userInfo') || {}
-  return u.storeName || '门店'
-})
+// 门店名来自会话快照，App 切回前台时会刷新，首页不为它单独发请求
+const currentStore = computed(() => userInfo.value.storeName || '门店')
 
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -174,20 +174,23 @@ const dateText = computed(() => {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${week}`
 })
 
-// 概览指标：每一项都要与落点页面的列表同口径，所以落点一律带筛选参数。
-// 单店版同一批账号按角色分权，没有采购链查看权限的账号不显示对应计数
-const canSeeReceipt = () => hasAnyPerm(['purchaseRequest:view', 'purchaseOrder:view', 'wmsInbound:view'])
-const canSeePurchase = () => hasAnyPerm(['purchaseRequest:view', 'purchaseOrder:view'])
+// 概览指标、待办与宫格的每一项都由落点列表接口要求的那个权限码决定：
+// 缺码的角色既看不到入口，也不会发出必然 403 的计数请求
+const canSeeRequest = () => hasPerm('purchaseRequest:view')
+const canCreateRequest = () => hasPerm('purchaseRequest:create')
+const canSeeOrder = () => hasPerm('purchaseOrder:view')
+const canSeeStocktake = () => hasPerm('wmsStocktake:view')
+const canSeeAbnormal = () => hasPerm('purchaseOrder:abnormal:view')
 
 const heroStats = computed(() => {
   const list = []
-  if (canSeeReceipt()) {
+  if (canSeeOrder()) {
     list.push({ label: '待收货', value: stats.value.receipt, page: '/pages/store/receipt/index?status=4' })
-  }
-  if (canSeePurchase()) {
     list.push({ label: '采购进行中', value: stats.value.inProgress, page: '/pages/store/inquiry/index' })
   }
-  list.push({ label: '待处理异常', value: stats.value.abnormal, page: '/pages/store/mine/my-abnormals?status=0' })
+  if (canSeeAbnormal()) {
+    list.push({ label: '待处理异常', value: stats.value.abnormal, page: '/pages/store/mine/my-abnormals?status=0' })
+  }
   return list
 })
 
@@ -195,14 +198,14 @@ const heroStats = computed(() => {
 // 「待处理异常」不在这里：门店只能提报异常，处理与结案在管理端，宫格里已有入口
 const todos = computed(() => {
   const list = []
-  if (canSeeReceipt() && stats.value.receipt > 0) {
+  if (canSeeOrder() && stats.value.receipt > 0) {
     list.push({
       label: '待收货', sub: '采购订单已发货，等待门店验收', icon: 'truck', tone: 'teal',
       count: stats.value.receipt,
       page: '/pages/store/receipt/index?status=4'
     })
   }
-  if (hasPerm('wmsStocktake:view') && stats.value.stocktake > 0) {
+  if (canSeeStocktake() && stats.value.stocktake > 0) {
     list.push({
       label: '盘点未提交', sub: '明细还在草稿里，提交后由管理员审核', icon: 'clipboard-check', tone: 'teal',
       count: stats.value.stocktake,
@@ -223,14 +226,14 @@ const todos = computed(() => {
 // 概览数字已经在 hero 出过一次。色按业务域分：仓储流转 teal、订单 amber、异常 red
 const gridItems = computed(() => {
   const items = [
-    { label: '库存管理', icon: 'layers', tone: 'teal', page: '/pages/store/inventory/index', perms: ['wmsInventory:view'] },
-    { label: '入库管理', icon: 'box-in', tone: 'teal', page: '/pages/store/inbound/index', perms: ['wmsInbound:view'] },
-    { label: '出库管理', icon: 'box-out', tone: 'teal', page: '/pages/store/outbound/index', perms: ['wmsOutbound:view'] },
-    { label: '销售管理', icon: 'bag', tone: 'amber', page: '/pages/store/sale/index', perms: ['saleOrder:view'] },
-    { label: '盘点管理', icon: 'clipboard-check', tone: 'teal', page: '/pages/store/stocktake/index', perms: ['wmsStocktake:view'] },
-    { label: '异常管理', icon: 'alert-triangle', tone: 'red', page: '/pages/store/mine/my-abnormals' }
+    { label: '库存管理', icon: 'layers', tone: 'teal', page: '/pages/store/inventory/index', perm: 'wmsInventory:view' },
+    { label: '入库管理', icon: 'box-in', tone: 'teal', page: '/pages/store/inbound/index', perm: 'wmsInbound:view' },
+    { label: '出库管理', icon: 'box-out', tone: 'teal', page: '/pages/store/outbound/index', perm: 'wmsOutbound:view' },
+    { label: '销售管理', icon: 'bag', tone: 'amber', page: '/pages/store/sale/index', perm: 'saleOrder:view' },
+    { label: '盘点管理', icon: 'clipboard-check', tone: 'teal', page: '/pages/store/stocktake/index', perm: 'wmsStocktake:view' },
+    { label: '异常管理', icon: 'alert-triangle', tone: 'red', page: '/pages/store/mine/my-abnormals', perm: 'purchaseOrder:abnormal:view' }
   ]
-  return items.filter((item) => !item.perms || hasAnyPerm(item.perms))
+  return items.filter((item) => hasPerm(item.perm))
 })
 
 function tagClassOf(status) {
@@ -263,26 +266,28 @@ function goRequest(order) {
 
 async function loadHomeData() {
   const [receiptRes, orderRes, abnormalRes, stocktakeRes, rejectedRes, recentRes, unreadRes] = await Promise.all([
-    // 每个计数都与落点列表共用同一组筛选参数，数字才和点进去看到的条数一致
-    getPendingReceivingList({ pageNum: 1, pageSize: 1, status: '4' }).catch(() => null),
-    getPurchaseOrderStatistics().catch(() => null),
-    getStoreAbnormalStats().catch(() => null),
-    getStoreStocktakeList({ pageNum: 1, pageSize: 1, status: '4' }).catch(() => null),
+    // 每个计数都与落点列表共用同一组筛选参数，数字才和点进去看到的条数一致；
+    // 没有对应查看权限时直接给 null，首页不该因为角色分权弹一串 403
+    canSeeOrder() ? getPendingReceivingList({ pageNum: 1, pageSize: 1, status: '4' }).catch(() => null) : null,
+    canSeeOrder() ? getPurchaseOrderStatistics().catch(() => null) : null,
+    canSeeAbnormal() ? getStoreAbnormalStats().catch(() => null) : null,
+    canSeeStocktake() ? getStoreStocktakeList({ pageNum: 1, pageSize: 1, status: '4' }).catch(() => null) : null,
     // 驳回是终态：门店看过原因之后就不该再占着待办
-    getPurchaseRequestList({ pageNum: 1, pageSize: 1, status: '2', rejectedUnread: 1 }).catch(() => null),
+    canSeeRequest() ? getPurchaseRequestList({ pageNum: 1, pageSize: 1, status: '2', rejectedUnread: 1 }).catch(() => null) : null,
     // 取最近 12 条再筛「待审核/审核通过」：只按 3 条取时，开头几条恰是驳回或撤回单会让这块整个空掉
-    getPurchaseRequestList({ pageNum: 1, pageSize: 12 }).catch(() => null),
+    canSeeRequest() ? getPurchaseRequestList({ pageNum: 1, pageSize: 12 }).catch(() => null) : null,
+    // 未读数是收件人自助接口，谓词里恒带当前账号，不需要额外权限码
     getUnreadCount().catch(() => null)
   ])
 
   const totalOf = (res) => (res && res.code === 200 && res.data ? res.data.total || 0 : 0)
-  const orderStats = orderRes && orderRes.code === 200 ? orderRes.data || {} : {}
-  const abnormalStats = abnormalRes && abnormalRes.code === 200 ? abnormalRes.data || {} : {}
+  const orderStats = purchaseOrderProgressBuckets(orderRes && orderRes.code === 200 ? orderRes.data : null)
+  const abnormalStats = abnormalBuckets(abnormalRes && abnormalRes.code === 200 ? abnormalRes.data : null)
 
   stats.value = {
     receipt: totalOf(receiptRes),
-    inProgress: orderStats.inProgress || 0,
-    abnormal: abnormalStats.pending || 0,
+    inProgress: orderStats.inProgress,
+    abnormal: abnormalStats.pending,
     stocktake: totalOf(stocktakeRes),
     rejected: totalOf(rejectedRes)
   }

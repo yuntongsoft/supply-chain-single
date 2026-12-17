@@ -48,7 +48,7 @@
         <el-table-column label="退款金额(元)" min-width="110" align="right">
           <template #default="{ row }">{{ formatMoney(row.refundAmount) }}</template>
         </el-table-column>
-        <el-table-column label="冲减成本(元)" min-width="110" align="right">
+        <el-table-column v-if="canViewCost" label="冲减成本(元)" min-width="110" align="right">
           <template #default="{ row }">{{ formatMoney(row.totalCostAmount) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="90" align="center">
@@ -178,8 +178,8 @@
         </el-descriptions-item>
         <el-descriptions-item label="退货时间">{{ formatDateTimeMinute(current.returnTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="退款金额">{{ formatMoney(current.refundAmount) }}</el-descriptions-item>
-        <el-descriptions-item label="冲减成本">{{ formatMoney(current.totalCostAmount) }}</el-descriptions-item>
-        <el-descriptions-item label="退货毛利">{{ formatMoney(refundProfit) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="冲减成本">{{ formatMoney(current.totalCostAmount) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="退货毛利">{{ formatMoney(refundProfit) }}</el-descriptions-item>
         <el-descriptions-item label="登记人">{{ current.operatorName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="登记时间">{{ formatDateTimeMinute(current.createTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="作废时间">{{ formatDateTimeMinute(current.voidTime) || '-' }}</el-descriptions-item>
@@ -203,10 +203,10 @@
         <el-table-column label="退款金额" width="100" align="right">
           <template #default="{ row }">{{ formatMoney(row.refundAmount) }}</template>
         </el-table-column>
-        <el-table-column label="成本单价" width="100" align="right">
+        <el-table-column v-if="canViewCost" label="成本单价" width="100" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.costUnit) }}</template>
         </el-table-column>
-        <el-table-column label="冲减成本" width="100" align="right">
+        <el-table-column v-if="canViewCost" label="冲减成本" width="100" align="right">
           <template #default="{ row }">{{ formatMoney(row.costAmount) }}</template>
         </el-table-column>
         <template #empty>
@@ -243,6 +243,7 @@ import RemoteSelect from '@/components/RemoteSelect.vue'
 import { formatDateTimeMinute } from '@/utils/date'
 import { formatMoney, formatQty, formatUnitPrice } from '@/utils/format'
 import { useDict } from '@/utils/dict'
+import { useCostView } from '@/utils/useCostView'
 
 interface ReturnItem {
   id?: number
@@ -313,6 +314,7 @@ interface ReturnQuery {
 }
 
 const { getDictLabel, getDictItems, getBuiltinDictItems } = useDict()
+const { canViewCost } = useCostView()
 
 const loading = ref(false)
 const submitting = ref(false)

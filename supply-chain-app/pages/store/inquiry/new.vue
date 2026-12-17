@@ -51,10 +51,7 @@
 		<!-- 商品列表 -->
 		<scroll-view class="goods-list" scroll-y @scrolltolower="loadMore" :enhanced="true" :show-scrollbar="false"
 			:lower-threshold="100">
-			<view v-if="filteredGoods.length === 0 && !loading" class="empty-state">
-				<image class="empty-icon" src="/static/icon/empty.png" mode="aspectFill"></image>
-				<text class="empty-text">暂无可选商品</text>
-			</view>
+			<EmptyState v-if="filteredGoods.length === 0 && !loading" title="暂无可选商品" />
 			<view v-for="goods in filteredGoods" :key="goods.id" class="goods-card">
 				<view class="goods-info">
 					<text class="goods-name">{{ goods.productName }}</text>
@@ -64,11 +61,6 @@
 					</view>
 					<view class="goods-suggest pending" v-else-if="suggestionText(goods.id)">
 						<text>{{ suggestionText(goods.id) }}</text>
-					</view>
-					<view class="goods-price-row" v-if="goods.supplyPrice !== null && goods.supplyPrice !== undefined">
-						<text class="goods-price">¥{{ formatUnitPrice(goods.supplyPrice) }}</text>
-						<text class="goods-price-unit">/{{ getUnitLabel(goods.unit) || '件' }}</text>
-						<text class="goods-min-qty" v-if="Number(goods.supplyMinQty) > 1">起订{{ formatQty(goods.supplyMinQty) }}{{ getUnitLabel(goods.unit) || '件' }}</text>
 					</view>
 					<view class="goods-bottom">
 						<text class="goods-unit">单位: {{ getUnitLabel(goods.unit) || '-' }}</text>
@@ -119,9 +111,10 @@
 	import {
 		getDictItems,
 		getUnitLabel,
-		formatQty,
-		formatUnitPrice
+		formatQty
 	} from '../../../utils/dict'
+	import { hasPerm } from '../../../utils/perm.js'
+	import EmptyState from '../../../components/EmptyState.vue'
 
 	const loading = ref(false)
 	const loadingMore = ref(false)
@@ -198,6 +191,8 @@
 	}
 
 	async function fetchSuggestions() {
+		// 补货建议是可选增强：缺 replenishment:view 时不发请求，建议条与填充按钮自然不出现
+		if (!hasPerm('replenishment:view')) return
 		try {
 			const res = await getReplenishmentSuggestions()
 			if (res.code === 200) {
@@ -662,26 +657,6 @@
 		width: 100%;
 	}
 
-	.empty-state {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		padding: 100rpx 0;
-	}
-
-	.empty-icon {
-		width: 150rpx;
-		height: 150rpx;
-		margin-bottom: 20rpx;
-		opacity: 0.45;
-	}
-
-	.empty-text {
-		font-size: 27rpx;
-		color: #8a94a6;
-	}
-
 	.load-more-tip {
 		text-align: center;
 		padding: 24rpx 0;
@@ -740,33 +715,6 @@
 	.goods-suggest.pending text {
 		font-size: 21rpx;
 		color: #3b5bdb;
-	}
-
-	/* 供货价：取自供货价格本，门店选品时就能看到拿货价与起订量 */
-	.goods-price-row {
-		display: flex;
-		align-items: baseline;
-		flex-wrap: wrap;
-		gap: 4rpx;
-		margin-top: 6rpx;
-	}
-
-	.goods-price {
-		font-size: 28rpx;
-		font-weight: 700;
-		color: #d9480f;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.goods-price-unit {
-		font-size: 20rpx;
-		color: #9aa3b2;
-	}
-
-	.goods-min-qty {
-		margin-left: 8rpx;
-		font-size: 20rpx;
-		color: #9aa3b2;
 	}
 
 	.goods-bottom {

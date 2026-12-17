@@ -16,9 +16,6 @@ import java.time.LocalDateTime;
 @Schema(description = "库存流水查询参数")
 public class WmsInventoryLogQueryVO {
 
-    @Schema(description = "门店ID，门店端由登录态覆盖，无需传入")
-    private Long storeId;
-
     @Schema(description = "商品ID，从库存行追变动时按单商品过滤")
     private Long productId;
 

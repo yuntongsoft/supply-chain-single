@@ -7,6 +7,7 @@ import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.exception.BusinessException;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.util.LoginIdUtil;
 import com.supplychain.module.supplier.entity.Supplier;
 import com.supplychain.module.supplier.entity.SupplierAccount;
 import com.supplychain.module.supplier.mapper.SupplierAccountMapper;
@@ -142,7 +143,7 @@ public class SupplierServiceImpl implements SupplierService {
         if (rejected) {
             List<SupplierAccount> accounts = supplierAccountMapper.selectList(
                     new LambdaQueryWrapper<SupplierAccount>().eq(SupplierAccount::getSupplierId, id));
-            accounts.forEach(account -> StpUtil.logout(account.getId(), "supplier"));
+            accounts.forEach(account -> StpUtil.logout(LoginIdUtil.supplier(account.getId())));
         }
         log.info("[供应商审核] id: {}, auditStatus: {}, status: {}", id, status, supplier.getStatus());
     }

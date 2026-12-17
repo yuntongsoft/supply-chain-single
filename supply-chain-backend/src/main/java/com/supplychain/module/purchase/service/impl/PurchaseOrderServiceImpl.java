@@ -29,8 +29,12 @@ import com.supplychain.module.purchase.vo.ManualPurchaseOrderVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderAuditVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderCreateVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderPreEditVO;
+import com.supplychain.module.purchase.vo.PurchaseOrderQueryVO;
+import com.supplychain.module.store.entity.ReceivingRecord;
 import com.supplychain.module.store.entity.Store;
+import com.supplychain.module.store.mapper.ReceivingRecordMapper;
 import com.supplychain.module.store.mapper.StoreMapper;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -42,6 +46,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -92,32 +97,38 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
      */
     private final DirectPurchaseOrderCreator directPurchaseOrderCreator;
     /**
-     * 总部直接采购的建单、审核与作废
+     * 直接采购的建单、审核与作废
      */
     private final ManualPurchaseSupport manualPurchaseSupport;
+    /**
+     * 收货记录 Mapper，详情回填门店收货时间
+     */
+    private final ReceivingRecordMapper receivingRecordMapper;
+    /**
+     * 单店边界：详情只回填本店的发货物流与收货时间
+     */
+    private final SingleStoreSupport singleStoreSupport;
 
     // 分页查询
 
     /**
-     * 采购单分页查询，支持单状态、多状态、单号关键字、时间区间与供应商过滤，
-     * 并批量加载明细后转换为管理端 DTO
+     * 采购单分页查询，支持单状态、多状态、单号关键字、时间区间、供应商与「只看履约中」过滤，
+     * 并批量加载明细后转换为共用 DTO
      *
-     * @param param           分页参数
-     * @param status          单个状态值，可为空
-     * @param statuses        逗号分隔的多个状态值，可为空
-     * @param keyword         采购单号关键字，可为空
-     * @param createTimeStart 创建时间起（yyyy-MM-dd），可为空
-     * @param createTimeEnd   创建时间止（yyyy-MM-dd），可为空
-     * @param supplierId      供应商 ID，可为空；结算登记按供应商筛单时用
+     * @param param 分页参数
+     * @param query 查询条件
      * @return 采购单分页结果
      */
     @Override
-    public PageResult<PurchaseOrderAdminDTO> page(PageParam param, String status, String statuses, String keyword, String createTimeStart, String createTimeEnd, Long supplierId) {
-        log.info("[采购单分页查询] 开始查询，参数: pageNum={}, pageSize={}, status={}, statuses={}, keyword={}, supplierId={}",
-                param.getPageNum(), param.getPageSize(), status, statuses, keyword, supplierId);
+    public PageResult<PurchaseOrderAdminDTO> page(PageParam param, PurchaseOrderQueryVO query) {
+        log.info("[采购单分页查询] 开始查询，参数: pageNum={}, pageSize={}, query={}",
+                param.getPageNum(), param.getPageSize(), query);
 
         Page<PurchaseOrder> page = new Page<>(param.getPageNum(), param.getPageSize());
-        LambdaQueryWrapper<PurchaseOrder> wrapper = purchaseOrderConverter.buildPurchaseOrderWrapper(status, statuses, keyword, createTimeStart, createTimeEnd, supplierId);
+        LambdaQueryWrapper<PurchaseOrder> wrapper = purchaseOrderConverter.buildPurchaseOrderWrapper(
+                query.getStatus(), query.getStatuses(), query.getKeyword(),
+                query.getCreateTimeStart(), query.getCreateTimeEnd(), query.getSupplierId(),
+                Boolean.TRUE.equals(query.getActiveOnly()));
         Page<PurchaseOrder> result = purchaseOrderMapper.selectPage(page, wrapper);
 
         // 批量加载所有采购单的明细
@@ -146,7 +157,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     }
 
     /**
-     * 查询采购单详情，连同全部明细一起转换为管理端 DTO
+     * 查询采购单详情，连同全部明细一起转换为共用 DTO，并补上履约节点时间
      *
      * @param id 采购单 ID
      * @return 采购单详情，不存在时抛出业务异常
@@ -165,8 +176,49 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                         .eq(PurchaseOrderItem::getOrderId, id));
 
         PurchaseOrderAdminDTO dto = purchaseOrderConverter.convertToAdminDTO(order, items);
+        fillFulfillmentTimes(dto, id);
         log.info("[采购单详情查询] 查询完成，订单号: {}", order.getOrderNo());
         return dto;
+    }
+
+    /**
+     * 详情补履约节点：配货完成时间取整单最后一次配货，发货时间与物流取本店那条发货记录，
+     * 收货时间取本店最近一次收货；列表不需要这些，故只在详情装配
+     */
+    private void fillFulfillmentTimes(PurchaseOrderAdminDTO dto, Long orderId) {
+        Long storeId = singleStoreSupport.currentStoreId();
+        List<PurchaseOrderFulfillment> fulfillments = fulfillmentMapper.selectList(
+                new LambdaQueryWrapper<PurchaseOrderFulfillment>()
+                        .eq(PurchaseOrderFulfillment::getOrderId, orderId));
+
+        fulfillments.stream()
+                .filter(f -> StatusEnum.StageStatus.PICKED.getValue().equals(f.getStage()))
+                .map(f -> f.getCreateTime() != null ? f.getCreateTime() : f.getUpdateTime())
+                .filter(Objects::nonNull)
+                .max(LocalDateTime::compareTo)
+                .ifPresent(dto::setPickTime);
+
+        fulfillments.stream()
+                .filter(f -> StatusEnum.StageStatus.SHIPPED.getValue().equals(f.getStage()))
+                .filter(f -> Objects.equals(f.getStoreId(), storeId))
+                // 分批发货时取最近一次，与上面配货时间同样按时间定序：任取一行会让物流单号跟着查询顺序变
+                .max(Comparator.comparing(
+                        (PurchaseOrderFulfillment f) -> f.getDeliveryTime() != null ? f.getDeliveryTime() : f.getCreateTime(),
+                        Comparator.nullsFirst(Comparator.naturalOrder())))
+                .ifPresent(shipped -> {
+                    dto.setShipTime(shipped.getDeliveryTime() != null ? shipped.getDeliveryTime() : shipped.getCreateTime());
+                    dto.setLogisticsNo(shipped.getTrackingNo());
+                    dto.setLogisticsCompany(shipped.getCourierCompany());
+                });
+
+        receivingRecordMapper.selectList(new LambdaQueryWrapper<ReceivingRecord>()
+                        .eq(ReceivingRecord::getOrderId, orderId)
+                        .eq(ReceivingRecord::getStoreId, storeId))
+                .stream()
+                .map(ReceivingRecord::getReceivingTime)
+                .filter(Objects::nonNull)
+                .max(LocalDateTime::compareTo)
+                .ifPresent(dto::setReceiveTime);
     }
 
     // 履约进度
@@ -468,7 +520,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         directPurchaseOrderCreator.createFromDirectInquiry(vo);
     }
 
-    // 总部直接采购
+    // 直接采购
 
     /**
      * 可直接采购的要货单下拉

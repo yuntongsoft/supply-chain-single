@@ -26,9 +26,9 @@ public interface ProductService {
     Product getById(Long id);
 
     /**
-     * 获取商品列表（门店端，简化信息）
+     * 选品下拉分页：只返回启用状态商品的简化字段，供要货、询价等单据挑商品用
      */
-    List<ProductSimpleDTO> getProductListForStore(Long categoryId, String keyword);
+    PageResult<ProductSimpleDTO> pageOptions(PageParam param, Long categoryId, String keyword);
 
     /**
      * 新增商品

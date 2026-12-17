@@ -34,14 +34,14 @@ public class AdminSendNoticeVO {
     private String notifyCode;
 
     /**
-     * 接收类型: all-全部 / 0-门店 / 1-供应商 / 2-管理员
+     * 接收类型: all-全部 / 0-门店员工 / 1-供应商账号
      */
     @NotBlank(message = "接收类型不能为空")
-    @Pattern(regexp = "all|[012]", message = "接收类型取值不合法")
+    @Pattern(regexp = "all|[01]", message = "接收类型取值不合法")
     private String receiverType;
 
     /**
-     * 指定接收者ID列表（receiverType != "all" 时使用）
+     * 指定接收者ID列表（receiverType != "all" 时必填，且必须与 receiverType 属于同一套账号）
      */
     private List<Long> receiverIds;
 }

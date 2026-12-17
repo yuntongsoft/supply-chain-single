@@ -31,6 +31,7 @@ import com.supplychain.module.wms.mapper.WmsOutboundItemMapper;
 import com.supplychain.module.wms.mapper.WmsOutboundOrderMapper;
 import com.supplychain.module.wms.service.WmsOutboundService;
 import com.supplychain.module.wms.support.StoreWarehouseSupport;
+import com.supplychain.module.wms.support.WmsCostViewSupport;
 import com.supplychain.module.wms.support.WmsOutboundSupport;
 import com.supplychain.module.wms.support.WmsProductSupport;
 import com.supplychain.module.wms.support.WmsSourceType;
@@ -81,7 +82,7 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
     public PageResult<WmsOutboundOrderDTO> pageOutbound(PageParam param, WmsOutboundQueryVO query) {
         Page<WmsOutboundOrder> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<WmsOutboundOrder> wrapper = new LambdaQueryWrapper<WmsOutboundOrder>()
-                .eq(query.getStoreId() != null, WmsOutboundOrder::getStoreId, query.getStoreId())
+                .eq(WmsOutboundOrder::getStoreId, singleStoreSupport.currentStoreId())
                 .eq(hasText(query.getOutboundType()), WmsOutboundOrder::getOutboundType, query.getOutboundType())
                 .eq(hasText(query.getStatus()), WmsOutboundOrder::getStatus, query.getStatus())
                 // 待审核与驳回的单据没有出库时间，时间筛选落到创建时间，否则这些单子在任何时间区间里都查不出来
@@ -105,14 +106,12 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
     }
 
     @Override
-    public WmsOutboundOrderDTO detail(Long id, Long storeId) {
+    public WmsOutboundOrderDTO detail(Long id) {
         WmsOutboundOrder order = outboundOrderMapper.selectById(id);
         if (order == null) {
             throw new BusinessException("OUTBOUND_NOT_FOUND", "出库单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权查看该出库单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         List<WmsOutboundItem> items = outboundItemMapper.selectList(new LambdaQueryWrapper<WmsOutboundItem>()
                 .eq(WmsOutboundItem::getOutboundId, id)
                 // 拆分出的批次行是新插入的主键，按 id 排会被其他商品隔开，按商品分组才能让同一明细的批次相邻
@@ -124,26 +123,25 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(WmsOutboundSaveVO saveVO, Long storeId) {
+    public Long create(WmsOutboundSaveVO saveVO) {
         if (saveVO == null || saveVO.getItems() == null || saveVO.getItems().isEmpty()) {
             throw new BusinessException("PARAM_INVALID", "出库明细不能为空");
         }
         String outboundType = saveVO.getOutboundType();
         outboundSupport.requireInitiable(outboundType);
 
-        Long targetStoreId = singleStoreSupport.coerceStoreId(storeId != null ? storeId : saveVO.getStoreId());
-        if (targetStoreId == null) {
-            throw new BusinessException("PARAM_INVALID", "请选择出库门店");
-        }
+        Long targetStoreId = singleStoreSupport.currentStoreId();
         Store store = storeMapper.selectById(targetStoreId);
         if (store == null) {
             throw new BusinessException("STORE_NOT_FOUND", "门店不存在");
         }
 
+        String sourceType = WmsSourceType.channelFromSession();
+        boolean fromStore = WmsSourceType.STORE_SUBMIT.equals(sourceType);
         boolean purchaseReturn = StatusEnum.WmsOutboundType.PURCHASE_RETURN.getValue().equals(outboundType);
-        if (purchaseReturn && storeId != null) {
-            // 采购退货要按采购明细核对可退量，只允许管理后台登记；员工端发起会丢掉采购单这条主线
-            throw new BusinessException("OUTBOUND_TYPE_INVALID", "采购退货由管理后台登记，员工端请选报损、领用或其他出库");
+        if (purchaseReturn && fromStore) {
+            // 采购退货要按采购明细核对可退量，只能由管理后台登记；小程序会话发起的会丢掉采购单这条主线
+            throw new BusinessException("OUTBOUND_TYPE_INVALID", "采购退货由管理后台登记，门店端请选报损、领用或其他出库");
         }
         PurchaseOrder purchaseOrder = null;
         if (purchaseReturn) {
@@ -157,7 +155,7 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
         }
 
         WmsWarehouse warehouse = storeWarehouseSupport.ensureWarehouse(targetStoreId);
-        List<WmsOutboundItem> items = buildItems(saveVO.getItems(), purchaseReturn, purchaseOrder, warehouse, targetStoreId);
+        List<WmsOutboundItem> items = buildItems(saveVO.getItems(), purchaseReturn, purchaseOrder, warehouse);
         if (purchaseReturn) {
             // 登记时不排除任何单，把在途的待审核退供一并计入占用，避免多条申请叠加超退
             outboundSupport.requireWithinReturnQuota(0L, items);
@@ -170,13 +168,12 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
             totalAmount = totalAmount.add(nvl(item.getAmount()));
         }
 
-        boolean fromStore = storeId != null;
         WmsOutboundOrder order = new WmsOutboundOrder();
         order.setOutboundNo(OUTBOUND_NO_PREFIX + IdUtil.getSnowflakeNextIdStr());
         order.setWarehouseId(warehouse.getId());
         order.setStoreId(targetStoreId);
         order.setOutboundType(outboundType);
-        order.setSourceType(fromStore ? WmsSourceType.STORE_SUBMIT : WmsSourceType.MANUAL);
+        order.setSourceType(sourceType);
         order.setSourceNo(purchaseOrder != null ? purchaseOrder.getOrderNo() : "");
         order.setOrderId(purchaseOrder != null ? purchaseOrder.getId() : null);
         order.setSupplierId(purchaseOrder != null ? purchaseOrder.getSupplierId() : null);
@@ -196,7 +193,7 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
         }
 
         if (fromStore) {
-            notificationService.notifyOutboundSubmitted(targetStoreId, store.getStoreName(),
+            notificationService.notifyOutboundSubmitted(store.getStoreName(),
                     order.getOutboundNo(), items.size());
         }
         log.info("[出库登记] outboundNo: {}, storeId: {}, outboundType: {}, itemCount: {}",
@@ -259,11 +256,11 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
             throw new BusinessException("INVALID_STATUS", "出库单状态已变更，本次审核未生效");
         }
 
-        if (order.getStoreId() != null && WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
+        if (WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
             if (pass) {
-                notificationService.notifyOutboundApproved(order.getStoreId(), order.getOutboundNo());
+                notificationService.notifyOutboundApproved(order.getOutboundNo());
             } else {
-                notificationService.notifyOutboundRejected(order.getStoreId(), order.getOutboundNo(), auditRemark);
+                notificationService.notifyOutboundRejected(order.getOutboundNo(), auditRemark);
             }
         }
         log.info("[出库审核] outboundNo: {}, pass: {}, auditor: {}", order.getOutboundNo(), pass, auditorName);
@@ -271,14 +268,12 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void cancel(Long id, Long storeId) {
+    public void cancel(Long id) {
         WmsOutboundOrder order = outboundOrderMapper.selectByIdForUpdate(id);
         if (order == null) {
             throw new BusinessException("OUTBOUND_NOT_FOUND", "出库单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权操作该出库单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         // 调拨凭证的状态跟着调拨单走，任何状态都不接受单据级作废
         if (WmsSourceType.TRANSFER.equals(order.getSourceType())) {
             throw new BusinessException("OUTBOUND_TRANSFER_LOCKED", "调拨出库随调拨单入账，不支持单据作废，差异走盘点处理");
@@ -293,9 +288,6 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
         Long operatorId = LoginUserUtil.getOperatorId();
         String operatorName = LoginUserUtil.getOperatorName();
         if (outbound) {
-            if (storeId != null) {
-                throw new BusinessException("FORBIDDEN", "已出库单据需由管理后台作废，员工仅可撤回待审核申请");
-            }
             List<WmsOutboundItem> items = outboundItemMapper.selectList(new LambdaQueryWrapper<WmsOutboundItem>()
                     .eq(WmsOutboundItem::getOutboundId, id)
                     .orderByAsc(WmsOutboundItem::getProductId));
@@ -316,23 +308,24 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
             throw new BusinessException("INVALID_STATUS", "出库单状态已变更，请刷新后重试");
         }
 
-        // 门店自己撤回无需通知，总部代作废才告知门店结果
-        if (storeId == null && WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
-            notificationService.notifyOutboundCancelled(order.getStoreId(), order.getOutboundNo());
+        // 提交人自己撤回不算新消息，别人代作废才告知结果
+        if (WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())
+                && !Objects.equals(operatorId, order.getOperatorId())) {
+            notificationService.notifyOutboundCancelled(order.getOutboundNo(), outbound);
         }
         log.info("[出库作废] outboundNo: {}, status: {}, reversed: {}, operator: {}",
                 order.getOutboundNo(), order.getStatus(), outbound, operatorName);
     }
 
     @Override
-    public boolean canAccessEvidence(Long orderId, Long fileId, Long storeId) {
-        if (orderId == null || fileId == null || storeId == null) {
+    public boolean canAccessEvidence(Long orderId, Long fileId) {
+        if (orderId == null || fileId == null) {
             return false;
         }
         WmsOutboundOrder order = outboundOrderMapper.selectOne(new LambdaQueryWrapper<WmsOutboundOrder>()
                 .select(WmsOutboundOrder::getEvidenceImages)
                 .eq(WmsOutboundOrder::getId, orderId)
-                .eq(WmsOutboundOrder::getStoreId, storeId));
+                .eq(WmsOutboundOrder::getStoreId, singleStoreSupport.currentStoreId()));
         return order != null && containsFileId(order.getEvidenceImages(), String.valueOf(fileId));
     }
 
@@ -359,7 +352,7 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
      * 按商品资料与采购明细生成出库明细快照，单价按「采购单价 → 入参单价 → 最近入库价 → 参考成本」取值
      */
     private List<WmsOutboundItem> buildItems(List<WmsOutboundSaveVO.Item> sourceItems, boolean purchaseReturn,
-                                             PurchaseOrder purchaseOrder, WmsWarehouse warehouse, Long storeId) {
+                                             PurchaseOrder purchaseOrder, WmsWarehouse warehouse) {
         List<Long> productIds = new ArrayList<>(sourceItems.size());
         for (WmsOutboundSaveVO.Item source : sourceItems) {
             if (source.getProductId() == null) {
@@ -387,7 +380,7 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
 
             BigDecimal orderItemPrice = null;
             if (purchaseReturn) {
-                PurchaseOrderItem orderItem = requireOrderItem(source.getOrderItemId(), purchaseOrder, storeId);
+                PurchaseOrderItem orderItem = requireOrderItem(source.getOrderItemId(), purchaseOrder);
                 item.setOrderItemId(orderItem.getId());
                 orderItemPrice = orderItem.getUnitPrice();
             }
@@ -407,9 +400,9 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
     }
 
     /**
-     * 退供明细必须落在所选采购单与本门店的采购明细上
+     * 退供明细必须落在所选采购单上，且归属当前门店
      */
-    private PurchaseOrderItem requireOrderItem(Long orderItemId, PurchaseOrder purchaseOrder, Long storeId) {
+    private PurchaseOrderItem requireOrderItem(Long orderItemId, PurchaseOrder purchaseOrder) {
         if (orderItemId == null) {
             throw new BusinessException("ORDER_ITEM_MISSING", "采购退货必须关联采购单明细");
         }
@@ -417,10 +410,7 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
         if (orderItem == null || !Objects.equals(orderItem.getOrderId(), purchaseOrder.getId())) {
             throw new BusinessException("ORDER_ITEM_INVALID", "采购单明细与所选采购单不匹配");
         }
-        if (!Objects.equals(orderItem.getStoreId(), storeId)) {
-            throw new BusinessException("ORDER_ITEM_INVALID",
-                    String.format("采购单明细不属于门店[%s]，请核对退货门店", storeId));
-        }
+        singleStoreSupport.requireStoreId(orderItem.getStoreId());
         return orderItem;
     }
 
@@ -449,6 +439,7 @@ public class WmsOutboundServiceImpl implements WmsOutboundService {
         dto.setEvidenceImages(order.getEvidenceImages());
         dto.setRemark(order.getRemark());
         dto.setItems(items.stream().map(this::toItemDTO).collect(Collectors.toList()));
+        WmsCostViewSupport.maskOutbound(dto);
         return dto;
     }
 

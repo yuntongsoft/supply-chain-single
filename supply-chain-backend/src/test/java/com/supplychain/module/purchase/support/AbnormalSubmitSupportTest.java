@@ -1,22 +1,21 @@
 package com.supplychain.module.purchase.support;
 
-import cn.dev33.satoken.session.SaSession;
-import cn.dev33.satoken.stp.StpUtil;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.exception.BusinessException;
+import com.supplychain.common.util.LoginUserUtil;
 import com.supplychain.module.purchase.entity.PurchaseOrder;
 import com.supplychain.module.purchase.entity.PurchaseOrderAbnormal;
 import com.supplychain.module.purchase.entity.PurchaseOrderItem;
 import com.supplychain.module.purchase.mapper.PurchaseOrderAbnormalMapper;
 import com.supplychain.module.purchase.mapper.PurchaseOrderItemMapper;
 import com.supplychain.module.purchase.mapper.PurchaseOrderMapper;
-import com.supplychain.module.purchase.vo.StoreAbnormalSubmitVO;
+import com.supplychain.module.purchase.vo.AbnormalSubmitVO;
 import com.supplychain.module.store.entity.ReceivingRecord;
 import com.supplychain.module.store.entity.Store;
 import com.supplychain.module.store.mapper.ReceivingRecordMapper;
 import com.supplychain.module.store.mapper.StoreMapper;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import com.supplychain.module.supplier.service.SupplierManagementService;
-import com.supplychain.module.system.dto.AdminUserDTO;
 import com.supplychain.module.system.service.SysNotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,15 +25,10 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -44,6 +38,9 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 class AbnormalSubmitSupportTest {
+
+    private static final long OPERATOR_ID = 7L;
+    private static final String OPERATOR_NAME = "admin";
 
     @Mock
     private PurchaseOrderAbnormalMapper abnormalMapper;
@@ -63,9 +60,11 @@ class AbnormalSubmitSupportTest {
     private TransactionTemplate transactionTemplate;
     @Mock
     private PurchaseOrderReceivingStatusUpdater receivingStatusUpdater;
+    @Mock
+    private SingleStoreSupport singleStoreSupport;
 
     @Test
-    void adminMarkAbnormalShouldCreateReceivingRecordsAndNotify() {
+    void adminMarkAbnormalShouldCreateReceivingRecordAndNotify() {
         AbnormalSubmitSupport support = newSupport();
 
         PurchaseOrder order = new PurchaseOrder();
@@ -74,38 +73,21 @@ class AbnormalSubmitSupportTest {
         order.setOrderNo("PO-1");
         order.setStatus(StatusEnum.PurchaseOrderStatus.PENDING_DELIVERY.getValue());
 
-        PurchaseOrderItem storeItemA = new PurchaseOrderItem();
-        storeItemA.setOrderId(500L);
-        storeItemA.setStoreId(1L);
-        PurchaseOrderItem storeItemB = new PurchaseOrderItem();
-        storeItemB.setOrderId(500L);
-        storeItemB.setStoreId(2L);
+        Store store = new Store();
+        store.setId(1L);
+        store.setStoreName("门店A");
 
-        Store storeA = new Store();
-        storeA.setId(1L);
-        storeA.setStoreName("门店A");
-        Store storeB = new Store();
-        storeB.setId(2L);
-        storeB.setStoreName("门店B");
-
-        StoreAbnormalSubmitVO vo = new StoreAbnormalSubmitVO();
+        AbnormalSubmitVO vo = new AbnormalSubmitVO();
         vo.setAbnormalType("QUANTITY");
         vo.setDescription("少件");
 
         when(purchaseOrderMapper.selectByIdForUpdate(500L)).thenReturn(order);
         when(abnormalMapper.selectCount(any())).thenReturn(0L);
-        when(purchaseOrderItemMapper.selectList(any())).thenReturn(List.of(storeItemA, storeItemB));
-        when(storeMapper.selectBatchIds(anyCollection())).thenReturn(List.of(storeA, storeB));
+        when(singleStoreSupport.currentStoreId()).thenReturn(1L);
+        when(storeMapper.selectById(1L)).thenReturn(store);
         when(receivingRecordMapper.selectOne(any())).thenReturn(null);
 
-        AdminUserDTO adminUser = AdminUserDTO.builder().id(7L).username("admin").build();
-        SaSession session = mock(SaSession.class);
-        when(session.get("account")).thenReturn(adminUser);
-        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
-            stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
-
-            support.adminMarkAbnormal(500L, vo);
-        }
+        runAsOperator(() -> support.adminMarkAbnormal(500L, vo));
 
         ArgumentCaptor<PurchaseOrderAbnormal> abnormalCaptor =
                 ArgumentCaptor.forClass(PurchaseOrderAbnormal.class);
@@ -115,31 +97,25 @@ class AbnormalSubmitSupportTest {
         assertEquals("QUANTITY", abnormal.getAbnormalType());
         assertEquals("[管理员标记] 少件", abnormal.getDescription());
         assertEquals(StatusEnum.AbnormalStatus.PENDING.getCode(), abnormal.getAbnormalStatus());
-        assertEquals(7L, abnormal.getOperatorId());
-        assertEquals("admin", abnormal.getOperatorName());
+        assertEquals(OPERATOR_ID, abnormal.getOperatorId());
+        assertEquals(OPERATOR_NAME, abnormal.getOperatorName());
 
         ArgumentCaptor<ReceivingRecord> recordCaptor = ArgumentCaptor.forClass(ReceivingRecord.class);
-        verify(receivingRecordMapper, times(2)).insert(recordCaptor.capture());
-        List<ReceivingRecord> records = recordCaptor.getAllValues();
-        assertEquals(List.of(1L, 2L), records.stream().map(ReceivingRecord::getStoreId).sorted().toList());
-        assertEquals(List.of("门店A", "门店B"),
-                records.stream().map(ReceivingRecord::getStoreName).sorted().toList());
-        assertEquals(List.of(StatusEnum.ReceivingStatus.EXCEPTION.getValue(),
-                        StatusEnum.ReceivingStatus.EXCEPTION.getValue()),
-                records.stream().map(ReceivingRecord::getStatus).toList());
-        assertEquals(List.of(1, 1),
-                records.stream().map(ReceivingRecord::getAbnormalPlaceholder).toList());
-        assertEquals(List.of("[管理员标记] 少件", "[管理员标记] 少件"),
-                records.stream().map(ReceivingRecord::getRemark).toList());
-        assertEquals(List.of(7L, 7L), records.stream().map(ReceivingRecord::getOperatorId).toList());
+        verify(receivingRecordMapper).insert(recordCaptor.capture());
+        ReceivingRecord record = recordCaptor.getValue();
+        assertEquals(1L, record.getStoreId());
+        assertEquals("门店A", record.getStoreName());
+        assertEquals(StatusEnum.ReceivingStatus.EXCEPTION.getValue(), record.getStatus());
+        assertEquals(1, record.getAbnormalPlaceholder());
+        assertEquals("[管理员标记] 少件", record.getRemark());
+        assertEquals(OPERATOR_ID, record.getOperatorId());
 
         ArgumentCaptor<PurchaseOrderItem> itemCaptor = ArgumentCaptor.forClass(PurchaseOrderItem.class);
         verify(purchaseOrderItemMapper).update(itemCaptor.capture(), any());
         assertEquals(StatusEnum.ReceivingStatus.EXCEPTION.getValue(), itemCaptor.getValue().getPickingStatus());
 
         verify(receivingStatusUpdater).update(500L);
-        verify(sysNotificationService).notifyAbnormalToStoreAndSupplier(1L, 30L, "PO-1");
-        verify(sysNotificationService).notifyAbnormalToStoreAndSupplier(2L, 30L, "PO-1");
+        verify(sysNotificationService).notifyAbnormalMarkedByAdmin(30L, "PO-1");
         verify(supplierManagementService).recalculateSupplierStats(30L);
     }
 
@@ -151,7 +127,7 @@ class AbnormalSubmitSupportTest {
         order.setId(500L);
         order.setStatus(StatusEnum.PurchaseOrderStatus.PENDING_DELIVERY.getValue());
 
-        StoreAbnormalSubmitVO vo = new StoreAbnormalSubmitVO();
+        AbnormalSubmitVO vo = new AbnormalSubmitVO();
         vo.setAbnormalType("QUANTITY");
         vo.setDescription("少件");
 
@@ -174,32 +150,21 @@ class AbnormalSubmitSupportTest {
         order.setOrderNo("PO-1");
         order.setStatus(StatusEnum.PurchaseOrderStatus.PICKING.getValue());
 
-        PurchaseOrderItem item = new PurchaseOrderItem();
-        item.setOrderId(500L);
-        item.setStoreId(1L);
-
         Store store = new Store();
         store.setId(1L);
         store.setStoreName("门店A");
 
-        StoreAbnormalSubmitVO vo = new StoreAbnormalSubmitVO();
+        AbnormalSubmitVO vo = new AbnormalSubmitVO();
         vo.setAbnormalType("QUANTITY");
         vo.setDescription("少件");
 
         when(purchaseOrderMapper.selectByIdForUpdate(500L)).thenReturn(order);
         when(abnormalMapper.selectCount(any())).thenReturn(0L);
-        when(purchaseOrderItemMapper.selectList(any())).thenReturn(List.of(item));
-        when(storeMapper.selectBatchIds(anyCollection())).thenReturn(List.of(store));
+        when(singleStoreSupport.currentStoreId()).thenReturn(1L);
+        when(storeMapper.selectById(1L)).thenReturn(store);
         when(receivingRecordMapper.selectOne(any())).thenReturn(null);
 
-        AdminUserDTO adminUser = AdminUserDTO.builder().id(7L).username("admin").build();
-        SaSession session = mock(SaSession.class);
-        when(session.get("account")).thenReturn(adminUser);
-        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
-            stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
-
-            support.adminMarkAbnormal(500L, vo);
-        }
+        runAsOperator(() -> support.adminMarkAbnormal(500L, vo));
 
         ArgumentCaptor<PurchaseOrder> orderCaptor = ArgumentCaptor.forClass(PurchaseOrder.class);
         verify(purchaseOrderMapper).updateById(orderCaptor.capture());
@@ -217,7 +182,7 @@ class AbnormalSubmitSupportTest {
         order.setId(500L);
         order.setStatus(StatusEnum.PurchaseOrderStatus.RECEIVED.getValue());
 
-        StoreAbnormalSubmitVO vo = new StoreAbnormalSubmitVO();
+        AbnormalSubmitVO vo = new AbnormalSubmitVO();
         vo.setAbnormalType("QUANTITY");
         vo.setDescription("少件");
 
@@ -229,9 +194,43 @@ class AbnormalSubmitSupportTest {
         verifyNoInteractions(abnormalMapper);
     }
 
+    /**
+     * 待审核／驳回／作废的采购单不进履约，标记异常会把它们推成异常履约态并生成收货记录，
+     * 直接采购占用的需求数量也就退不回去了
+     */
+    @Test
+    void adminMarkAbnormalShouldRejectInactiveOrder() {
+        AbnormalSubmitSupport support = newSupport();
+
+        for (String status : StatusEnum.PurchaseOrderStatus.INACTIVE_VALUES) {
+            PurchaseOrder order = new PurchaseOrder();
+            order.setId(500L);
+            order.setStatus(status);
+
+            AbnormalSubmitVO vo = new AbnormalSubmitVO();
+            vo.setAbnormalType("QUANTITY");
+            vo.setDescription("少件");
+
+            when(purchaseOrderMapper.selectByIdForUpdate(500L)).thenReturn(order);
+
+            BusinessException exception = assertThrows(BusinessException.class,
+                    () -> support.adminMarkAbnormal(500L, vo), status + " 状态不应允许标记异常");
+            assertEquals("INVALID_STATUS", exception.getErrorCode());
+        }
+        verifyNoInteractions(abnormalMapper, receivingRecordMapper, sysNotificationService);
+    }
+
     private AbnormalSubmitSupport newSupport() {
         return new AbnormalSubmitSupport(abnormalMapper, purchaseOrderMapper, purchaseOrderItemMapper,
                 receivingRecordMapper, storeMapper, supplierManagementService, sysNotificationService,
-                transactionTemplate, receivingStatusUpdater);
+                transactionTemplate, receivingStatusUpdater, singleStoreSupport);
+    }
+
+    private void runAsOperator(Runnable action) {
+        try (MockedStatic<LoginUserUtil> loginUser = mockStatic(LoginUserUtil.class)) {
+            loginUser.when(LoginUserUtil::getOperatorId).thenReturn(OPERATOR_ID);
+            loginUser.when(LoginUserUtil::getOperatorName).thenReturn(OPERATOR_NAME);
+            action.run();
+        }
     }
 }

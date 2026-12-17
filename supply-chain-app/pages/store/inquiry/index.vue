@@ -103,7 +103,7 @@ import ScIcon from '../../../components/ScIcon.vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import { getPurchaseOrderList, getPurchaseOrderStatistics } from '../../../utils/store-api'
 import { getDictItems } from '../../../utils/dict'
-import { getPurchaseOrderStatusLabel, PURCHASE_ORDER_INACTIVE_STATUS } from '../../../utils/status.js'
+import { getPurchaseOrderStatusLabel, purchaseOrderProgressBuckets, PURCHASE_ORDER_INACTIVE_STATUS } from '../../../utils/status.js'
 
 const tabBarRef = ref(null)
 
@@ -147,7 +147,7 @@ async function fetchStatistics() {
 	try {
 		const res = await getPurchaseOrderStatistics()
 		if (res.code === 200 && res.data) {
-			statistics.value = res.data
+			statistics.value = purchaseOrderProgressBuckets(res.data)
 		}
 	} catch (e) {
 		console.error('获取统计数据失败', e)

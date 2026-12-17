@@ -65,7 +65,7 @@ public interface WmsTransferService {
     void receive(Long id, WmsTransferReceiveVO receiveVO, Long storeId);
 
     /**
-     * 作废待审核的调拨单，门店撤回与总部作废共用
+     * 作废待审核的调拨单，门店撤回与后台作废共用
      *
      * @param id      调拨单ID
      * @param storeId 门店ID，非空时必须是调出门店

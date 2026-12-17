@@ -9,6 +9,7 @@ import com.supplychain.common.exception.BusinessException;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.dto.Result;
+import com.supplychain.common.util.LoginUserUtil;
 import com.supplychain.module.system.dto.AdminUserDTO;
 import com.supplychain.module.system.entity.SysUser;
 import com.supplychain.module.system.service.SysUserService;
@@ -129,7 +130,7 @@ public class SysUserController {
         log.info("[系统用户状态切换] 接收请求，用户ID: {}", id);
         
         // 不能禁自己
-        long currentUserId = StpUtil.getLoginIdAsLong();
+        long currentUserId = LoginUserUtil.getUserId();
         if (currentUserId == id) {
             log.warn("[系统用户状态切换] 尝试禁用当前登录用户，用户ID: {}", id);
             throw new BusinessException("OPERATION_NOT_ALLOWED", "不能禁用当前登录用户");
@@ -167,7 +168,7 @@ public class SysUserController {
         log.info("[系统用户删除] 接收请求，用户ID: {}", id);
         
         // 不能删自己
-        long currentUserId = StpUtil.getLoginIdAsLong();
+        long currentUserId = LoginUserUtil.getUserId();
         if (currentUserId == id) {
             log.warn("[系统用户删除] 尝试删除当前登录用户，用户ID: {}", id);
             throw new BusinessException("OPERATION_NOT_ALLOWED", "不能删除当前登录用户");

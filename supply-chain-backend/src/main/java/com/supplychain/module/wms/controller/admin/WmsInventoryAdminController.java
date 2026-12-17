@@ -6,6 +6,7 @@ import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.dto.Result;
 import com.supplychain.module.wms.dto.WmsCostReportDTO;
 import com.supplychain.module.wms.dto.WmsInventoryDTO;
+import com.supplychain.module.wms.dto.WmsInventorySummaryDTO;
 import com.supplychain.module.wms.service.WmsInventoryService;
 import com.supplychain.module.wms.vo.WmsCostReportQueryVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理后台 - 门店库存 Controller
+ * 库存查询 Controller
+ * 管理后台与门店小程序共用这一组接口，成本与单价是否下发由 wmsCost:view 决定
  *
  * @author supply-chain
  * @since 2026-11-18
@@ -37,10 +39,16 @@ public class WmsInventoryAdminController {
     @Operation(summary = "门店库存列表")
     @SaCheckPermission("wmsInventory:view")
     public Result<PageResult<WmsInventoryDTO>> list(@Valid PageParam param,
-                                                    @RequestParam(required = false) Long storeId,
                                                     @RequestParam(required = false) String keyword,
                                                     @RequestParam(required = false) String batchNo) {
-        return Result.success(wmsInventoryService.pageInventory(param, storeId, keyword, batchNo));
+        return Result.success(wmsInventoryService.pageInventory(param, keyword, batchNo));
+    }
+
+    @GetMapping("/summary")
+    @Operation(summary = "门店库存汇总")
+    @SaCheckPermission("wmsInventory:view")
+    public Result<WmsInventorySummaryDTO> summary() {
+        return Result.success(wmsInventoryService.summary());
     }
 
     @GetMapping("/cost-report")

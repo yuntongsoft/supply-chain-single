@@ -80,7 +80,8 @@ public class SysNoticeConfigServiceImpl implements SysNoticeConfigService {
     }
 
     /**
-     * 新增通知配置，状态与三个渠道开关未指定时默认开启
+     * 新增通知配置：状态与站内信默认开启，短信与邮件默认关闭——这两条渠道还没有发送实现，
+     * 默认开着等于给了一个不生效的开关
      *
      * @param config 通知配置
      */
@@ -90,13 +91,13 @@ public class SysNoticeConfigServiceImpl implements SysNoticeConfigService {
             config.setStatus(StatusEnum.CommontStatus.ENABLED.getValue());
         }
         if (config.getSmsEnabled() == null) {
-            config.setSmsEnabled(StatusEnum.CommontStatus.ENABLED.getValue());
+            config.setSmsEnabled(StatusEnum.CommontStatus.DISABLED.getValue());
         }
         if (config.getSysEnabled() == null) {
             config.setSysEnabled(StatusEnum.CommontStatus.ENABLED.getValue());
         }
         if (config.getEmailEnabled() == null) {
-            config.setEmailEnabled(StatusEnum.CommontStatus.ENABLED.getValue());
+            config.setEmailEnabled(StatusEnum.CommontStatus.DISABLED.getValue());
         }
         // MyBatis-Plus 自动设置 deleted = 0，无需手动指定
         sysNoticeConfigMapper.insert(config);

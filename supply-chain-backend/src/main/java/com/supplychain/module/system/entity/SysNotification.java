@@ -21,13 +21,13 @@ import java.time.LocalDateTime;
 public class SysNotification extends BaseEntity {
 
     /**
-     * 接收人ID（0-系统广播）
+     * 接收人ID：员工取 sys_user.id，供应商取 supplier_account.id
      */
     @TableField("receiver_id")
     private Long receiverId;
 
     /**
-     * 接收人类型：0-门店 1-供应商 2-平台管理员
+     * 接收人类型：0-门店员工 1-供应商账号，与 receiver_id 共同定位收件人
      */
     @TableField("receiver_type")
     private String receiverType;

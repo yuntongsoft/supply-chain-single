@@ -64,7 +64,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 总部直接采购建单/改单/审核/作废主链的单元测试
+ * 直接采购建单/改单/审核/作废主链的单元测试
  *
  * @author supply-chain
  * @since 2026-12-08
@@ -79,7 +79,7 @@ class ManualPurchaseSupportTest {
     private static final long SUPPLIER_ID = 30L;
     private static final long ORDER_ID = 900L;
     private static final String ORDER_NO = "PO-A1B2C3D4E5F6A7B8";
-    private static final String OPERATOR = "总部管理员";
+    private static final String OPERATOR = "后台管理员";
 
     @Mock
     private PurchaseOrderMapper purchaseOrderMapper;

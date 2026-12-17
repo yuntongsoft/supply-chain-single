@@ -1,13 +1,14 @@
 package com.supplychain.common.util;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.supplychain.module.store.entity.StoreAccount;
+import com.supplychain.common.constant.Constants;
+import com.supplychain.common.exception.BusinessException;
 import com.supplychain.module.supplier.entity.SupplierAccount;
 import com.supplychain.module.system.entity.SysUser;
 
 /**
  * 当前登录用户工具类
- * 封装 Sa-Token 常用操作，方便获取当前登录用户信息
+ * 封装 Sa-Token 常用操作，loginId 的命名空间解析也收在这里（见 {@link LoginIdUtil}）
  *
  * @author supply-chain
  * @since 2026-05-13
@@ -15,88 +16,81 @@ import com.supplychain.module.system.entity.SysUser;
 public class LoginUserUtil {
 
     private LoginUserUtil() {
-        // 工具类，私有构造
     }
 
     /**
-     * 获取当前登录用户ID
+     * 获取当前登录的系统用户ID，供应商凭证取到这里直接拒绝，避免同号串到 sys_user
      *
      * @return 用户ID
      */
     public static Long getUserId() {
-        return StpUtil.getLoginIdAsLong();
+        Long userId = LoginIdUtil.userId(StpUtil.getLoginIdAsString());
+        if (userId == null) {
+            throw new BusinessException("ACCOUNT_SCOPE_DENIED", "当前登录账号不是系统用户");
+        }
+        return userId;
     }
 
     /**
-     * 获取当前登录用户Token值
+     * 获取当前登录的供应商账号ID
      *
-     * @return token字符串
+     * @return 供应商账号ID
      */
-    public static String getToken() {
-        return StpUtil.getTokenValue();
+    public static Long getSupplierAccountId() {
+        Long accountId = LoginIdUtil.supplierAccountId(StpUtil.getLoginIdAsString());
+        if (accountId == null) {
+            throw new BusinessException("ACCOUNT_SCOPE_DENIED", "当前登录账号不是供应商账号");
+        }
+        return accountId;
     }
 
     /**
-     * 判断当前是否已登录
-     *
-     * @return true-已登录 false-未登录
+     * 当前会话是否为系统用户（管理后台与门店端都是 sys_user）
      */
+    public static boolean isStaffAccount() {
+        return LoginIdUtil.userId(StpUtil.getLoginIdAsString()) != null;
+    }
+
+    /**
+     * 当前会话是否为供应商账号
+     */
+    public static boolean isSupplierAccount() {
+        return LoginIdUtil.supplierAccountId(StpUtil.getLoginIdAsString()) != null;
+    }
+
+    /** 当前会话是否已登录 */
     public static boolean isLoggedIn() {
         return StpUtil.isLogin();
     }
 
-    /**
-     * 获取当前登录用户的角色信息（从Session中获取）
-     *
-     * @return 角色编码
-     */
-    public static String getRoleCode() {
-        return (String) StpUtil.getTokenSession().get("roleCode");
-    }
-
-    /**
-     * 获取当前登录用户信息（从Session中获取）
-     *
-     * @return SysUser对象
-     */
+    /** 会话里缓存的 SysUser；供应商会话没有这条，返回 null */
     public static SysUser getUser() {
         return (SysUser) StpUtil.getTokenSession().get("user");
     }
 
     /**
-     * 判断当前用户是否拥有指定角色
-     *
-     * @param roleCode 角色编码
-     * @return true-拥有 false-不拥有
-     */
-    public static boolean hasRole(String roleCode) {
-        return StpUtil.hasRole(roleCode);
-    }
-
-    /**
-     * 判断当前用户是否拥有指定权限
-     *
-     * @param permission 权限标识
-     * @return true-拥有 false-不拥有
-     */
-    public static boolean hasPermission(String permission) {
-        return StpUtil.hasPermission(permission);
-    }
-
-    /**
-     * 获取当前登录用户的来源（从Session中获取）
+     * 获取当前登录请求的来源端（从Session中获取），只用于 sys_log.source 归因
      * 可能的值：admin-管理后台, store-门店小程序, supplier-供应商小程序
+     * 授权判定不看它：账号类型取 loginId 命名空间，能不能操作取权限码
      *
      * @return 用户来源，默认为 admin
      */
     public static String getSource() {
         String source = (String) StpUtil.getTokenSession().get("source");
-        return source != null ? source : "admin";
+        return source != null ? source : Constants.SESSION_SOURCE_ADMIN;
     }
-    
+
+    /**
+     * 会话是否来自门店小程序：单据的发起渠道由它落库，让「谁登记的」在服务端判定，
+     * 而不是由请求体自己声明；能做什么仍只看权限码
+     */
+    public static boolean fromStoreApp() {
+        return Constants.SESSION_SOURCE_STORE.equals(getSource());
+    }
+
     /**
      * 获取当前登录用户的用户名/账号
-     * 支持多端：管理后台、门店小程序、供应商小程序
+     * 管理后台与门店端都是 sys_user，供应商端会话里只有 SupplierAccount
      *
      * @return 用户名/账号，未登录返回 null
      */
@@ -105,35 +99,30 @@ public class LoginUserUtil {
             return null;
         }
 
-        String source = getSource();
-
-        if ("admin".equals(source)) {
-            SysUser user = getUser();
-            return user != null ? user.getUsername() : null;
+        SysUser user = getUser();
+        if (user != null) {
+            return user.getUsername();
         }
 
         Object account = StpUtil.getTokenSession().get("account");
-        if ("store".equals(source) && account instanceof StoreAccount storeAccount) {
-            return storeAccount.getAccount();
-        }
-        if ("supplier".equals(source) && account instanceof SupplierAccount supplierAccount) {
+        if (account instanceof SupplierAccount supplierAccount) {
             return supplierAccount.getAccount();
         }
-
         return null;
     }
 
     /**
-     * 当前操作人ID，未登录返回 null
+     * 当前操作人ID，系统用户与供应商账号都取数字部分，未登录返回 null
+     * 只给审计字段用；要按账号类型关联业务表时用 getUserId / getSupplierAccountId
      *
      * @return 用户/账号ID
      */
     public static Long getOperatorId() {
-        return isLoggedIn() ? getUserId() : null;
+        return isLoggedIn() ? LoginIdUtil.anyAccountId(StpUtil.getLoginIdAsString()) : null;
     }
 
     /**
-     * 当前操作人名称：管理端取实名，门店/供应商端 Session 没有 SysUser，退回账号名
+     * 当前操作人名称：员工取实名，缺实名退回账号名；供应商会话没有 SysUser，取账号名
      *
      * @return 操作人名称，都取不到返回空串
      */

@@ -24,10 +24,9 @@ public class Knife4jConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("供应链协同采购平台API")
-                        .description("供应链协同采购平台后端接口文档，涵盖门店端、供应商端、管理后台全链路接口")
+                        .description("供应链协同采购平台后端接口文档，涵盖管理后台与小程序员工端共用的 /api/admin，以及供应商端的 /api/supplier")
                         .version("1.0.0")
                         .contact(new Contact()
-                                .name("供应链协同采购平台")
-                                .email("support@supplychain.com")));
+                                .name("供应链协同采购平台")));
     }
 }

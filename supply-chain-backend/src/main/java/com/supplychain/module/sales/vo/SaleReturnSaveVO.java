@@ -18,9 +18,6 @@ import java.util.List;
 @Schema(description = "销售退货登记入参")
 public class SaleReturnSaveVO {
 
-    @Schema(description = "门店ID，管理端可不填，后端按原销售单的门店带出")
-    private Long storeId;
-
     @Schema(description = "原销售单ID")
     private Long saleOrderId;
 

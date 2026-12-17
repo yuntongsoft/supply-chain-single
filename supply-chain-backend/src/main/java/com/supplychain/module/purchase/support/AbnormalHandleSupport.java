@@ -365,30 +365,11 @@ public class AbnormalHandleSupport {
         markTerminalAbnormal(order, "异常处理：终止并重新采购。"
                 + (vo.getAdminRemark() != null ? vo.getAdminRemark() : ""));
 
-        //获取该采购单关联的所有门店ID（通过采购单明细表）
-        List<PurchaseOrderItem> orderItems = purchaseOrderItemMapper.selectList(
-                new LambdaQueryWrapper<PurchaseOrderItem>()
-                        .eq(PurchaseOrderItem::getOrderId, order.getId())
-                        .isNotNull(PurchaseOrderItem::getStoreId)
-        );
-        
-        Set<Long> storeIds = orderItems.stream()
-                .map(PurchaseOrderItem::getStoreId)
-                .filter(storeId -> storeId != null)
-                .collect(Collectors.toSet());
+        // 原采购单已终止，提醒员工按原需求重新发起要货申请
+        sysNotificationService.notifyStoreReorderRequest(order.getOrderNo(), abnormal.getDescription());
 
-        //通知所有相关门店：原采购单已终止，需要重新发起要货申请
-        for (Long storeId : storeIds) {
-            sysNotificationService.notifyStoreReorderRequest(
-                    storeId,
-                    order.getOrderNo(),
-                    abnormal.getDescription()
-            );
-        }
-        
         log.warn("[终止重采] 采购单{}已终止，供应商：{}，原因：{}",
                 order.getOrderNo(), order.getSupplierName(), abnormal.getDescription());
-        log.info("[终止重采] 已通知 {} 个门店重新发起要货申请，门店ID: {}", storeIds.size(), storeIds);
         log.info("[终止重采] 建议操作：");
         log.info("[终止重采]   - 如需调整数量/规格/供应商 → 门店前往【我的】->【新建要货单】重新提交");
         log.info("[终止重采]   - 如无需调整 → 管理员可手动复制原订单快速重新下单");

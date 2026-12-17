@@ -43,7 +43,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 总部直接采购：从已审核要货单带出需求建单，经审核后才进入现有履约链
+ * 直接采购：从已审核要货单带出需求建单，经审核后才进入现有履约链
  *
  * @author supply-chain
  * @since 2026-12-08

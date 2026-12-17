@@ -25,10 +25,15 @@
 | --- | --- |
 | `LedgerWriteAccessScanTest` | 扫全部源码和 Mapper XML：台账的写调用只允许出现在 `LedgerSupport` 里，`LedgerEntryMapper` 不允许出 finance 模块 |
 | `LedgerSqlParityTest` | XML 里每条语句对回 Mapper 方法、别名对回 DTO 字段、状态字面量对回枚举、余额阈值对回 `LedgerSupport.OPEN_UNIT` |
+| `DashboardSqlParityTest` | 首页看板 SQL 里的状态字面量逐分支钉回 `StatusEnum`，避免「卡片有数、点进去是空列表」 |
 | `AdminEndpointPermissionScanTest` | 管理端写接口漏挂 `@SaCheckPermission` |
+| `PermissionCodeSeedScanTest` | 注解上有的权限码没种进 `sys_menu`，或整页门禁菜单没授给超级管理员 |
+| `CostFieldScanTest` | 响应带成本字段却既不走抹除、也不声明成本门禁码 |
+| `EndpointSurfaceScanTest` | 门店端接口前缀回潮——两端只剩 `/api/admin/**` 与 `/api/supplier/**` |
+| `LoginIdNamespaceScanTest` | 绕过 `LoginIdUtil` / `LoginUserUtil` 直接解析裸 loginId 或按 `source` 判权限 |
 | `MoneyPrecisionScanTest` | 单价 4 位、金额 2 位、数量 2 位的列口径被写歪，直接解析 `sql/` 下的建表语句 |
 
-四个检查都带「扫不到东西就算失败」的反向断言，不会因为目录改动而悄悄变成恒真。当前 399 个用例全绿，跑法见下面「快速开始」。
+这些检查都带「扫不到东西就算失败」的反向断言，不会因为目录改动而悄悄变成恒真。跑法见下面「快速开始」。
 
 表关系、字段含义和完整不变式在 [docs/database-design.md](docs/database-design.md)。
 
@@ -117,7 +122,7 @@ MySQL 卷为空时会自动执行 `supply_chain.sql`，不用手工导入。已�
 
 询价中心、报价填报（单价和可供量可拍照、PDF 或 Excel 由服务端读入后回填）、配货与发货登记、异常响应、消息中心。
 
-员工端不下发成本、进价和毛利，供应商端只看自己的单据。
+成本、进价与毛利按角色下发，没有 `wmsCost:view` 的账号在管理后台和员工端都读不到同一批字段；供应商端只看自己的单据。
 
 ## 界面
 
@@ -161,7 +166,7 @@ flowchart TB
     cache[("Redis<br/>会话 · 分布式锁")]
 
     admin -->|"/api/admin"| auth
-    staff -->|"/api/store"| auth
+    staff -->|"/api/admin"| auth
     supplier -->|"/api/supplier"| auth
     auth --> biz
     biz --> db
@@ -170,7 +175,7 @@ flowchart TB
     auth -.-> cache
 ```
 
-三类客户端共用一个后端，前缀决定账号来源。管理后台与员工端共用 `sys_user`，但 Token 仍按前缀隔离：员工 Token 调不动 `/api/admin/**`，供应商 Token 只能走 `/api/supplier/**`。业务 Service 不直接改库存表、不直接写台账行，两边各只有一个写入口。
+三类客户端共用一个后端，前缀只区分员工与供应商。管理后台与员工端小程序共用 `sys_user` 和同一组 `/api/admin` 接口，同一份数据、同一套权限码，能看到哪些页面与按钮只由角色决定；供应商 Token 只能走 `/api/supplier/**`，与员工 Token 不能互调。业务 Service 不直接改库存表、不直接写台账行，两边各只有一个写入口。
 
 ## 技术栈
 
@@ -211,7 +216,7 @@ supply-chain-single/
 └── docs/                           # 库表设计与截图
 ```
 
-后端按 `controller/admin|store|supplier` → `service` → `mapper` 分层，请求入参用 VO、响应出参用 DTO，entity 不直接出前端。
+后端按 `controller/admin|supplier` → `service` → `mapper` 分层，请求入参用 VO、响应出参用 DTO，entity 不直接出前端。
 
 ## 不做的事
 

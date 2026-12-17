@@ -33,7 +33,8 @@
 						<text class="stat-value">{{ detailData.itemCount || 0 }}</text>
 						<text class="stat-label">商品数量</text>
 					</view>
-					<view class="stat-item">
+					<!-- 订单金额与明细单价同为成本口径，后端缺 wmsCost:view 时不下发，这里整项隐藏 -->
+					<view class="stat-item" v-if="detailData.totalAmount !== null && detailData.totalAmount !== undefined">
 						<text class="stat-value">¥{{ formatPrice(detailData.totalAmount) }}</text>
 						<text class="stat-label">订单金额</text>
 					</view>
@@ -70,15 +71,15 @@
 							<view class="item-spec-row">
 								<text class="item-spec">规格: {{ item.specification || '-' }}</text>
 							</view>
-							<!-- 明细补单价，订单金额可自证 -->
-							<text class="item-price">单价 ¥{{ formatUnitPrice(item.unitPrice, '0.00') }}/{{ getUnitLabel(item.unit) || '件' }}</text>
+							<!-- 明细补单价，订单金额可自证；缺成本权限时后端不下发，这两行一起隐藏 -->
+							<text class="item-price" v-if="item.unitPrice !== null && item.unitPrice !== undefined">单价 ¥{{ formatUnitPrice(item.unitPrice, '0.00') }}/{{ getUnitLabel(item.unit) || '件' }}</text>
 						</view>
 						<view class="item-amount">
 							<view class="item-qty">
 								<text class="qty-value">{{ item.quantity || 0 }}</text>
 								<text class="qty-unit">{{ getUnitLabel(item.unit) || '件' }}</text>
 							</view>
-							<text class="item-subtotal">小计 ¥{{ formatPrice(item.subtotal != null ? item.subtotal : (item.unitPrice || 0) * (item.quantity || 0)) }}</text>
+							<text class="item-subtotal" v-if="item.unitPrice !== null && item.unitPrice !== undefined">小计 ¥{{ formatPrice(item.subtotal != null ? item.subtotal : (item.unitPrice || 0) * (item.quantity || 0)) }}</text>
 						</view>
 					</view>
 				</view>

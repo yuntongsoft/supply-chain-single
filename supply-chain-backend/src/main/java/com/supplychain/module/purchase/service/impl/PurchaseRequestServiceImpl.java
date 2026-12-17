@@ -1,25 +1,45 @@
 package com.supplychain.module.purchase.service.impl;
 
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.supplychain.common.util.DistributedLock;
+import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.exception.BusinessException;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
+import com.supplychain.common.util.CostVisibilityUtil;
+import com.supplychain.common.util.DecimalScale;
+import com.supplychain.common.util.DistributedLock;
+import com.supplychain.common.util.LoginUserUtil;
+import com.supplychain.module.inquiry.entity.InquiryOrder;
+import com.supplychain.module.inquiry.entity.InquiryOrderItem;
+import com.supplychain.module.inquiry.entity.Quote;
+import com.supplychain.module.inquiry.entity.QuoteItem;
+import com.supplychain.module.inquiry.mapper.InquiryOrderItemMapper;
+import com.supplychain.module.inquiry.mapper.InquiryOrderMapper;
+import com.supplychain.module.inquiry.mapper.QuoteItemMapper;
+import com.supplychain.module.inquiry.mapper.QuoteMapper;
+import com.supplychain.module.product.entity.Product;
+import com.supplychain.module.product.mapper.ProductMapper;
 import com.supplychain.module.purchase.dto.AggregateProductDTO;
+import com.supplychain.module.purchase.dto.PurchaseRequestDetailDTO;
+import com.supplychain.module.purchase.dto.PurchaseRequestItemDTO;
+import com.supplychain.module.purchase.dto.PurchaseRequestTimelineDTO;
+import com.supplychain.module.purchase.entity.*;
+import com.supplychain.module.purchase.mapper.*;
+import com.supplychain.module.purchase.service.PurchaseRequestService;
+import com.supplychain.module.purchase.service.ReplenishmentSuggestionService;
 import com.supplychain.module.purchase.vo.ImportAggregateResultVO;
+import com.supplychain.module.purchase.vo.PurchaseRequestCreateVO;
 import com.supplychain.module.purchase.vo.PurchaseRequestQueryVO;
 import com.supplychain.module.store.entity.Store;
 import com.supplychain.module.store.mapper.StoreMapper;
-import com.supplychain.module.product.entity.Product;
-import com.supplychain.module.product.mapper.ProductMapper;
-import com.supplychain.module.purchase.entity.*;
-import com.supplychain.module.purchase.mapper.*;
+import com.supplychain.module.store.support.SingleStoreSupport;
+import com.supplychain.module.supplier.entity.Supplier;
+import com.supplychain.module.supplier.mapper.SupplierMapper;
 import com.supplychain.module.system.service.SysNotificationService;
-import com.supplychain.module.purchase.service.PurchaseRequestService;
-import com.supplychain.module.purchase.service.ReplenishmentSuggestionService;
-import com.supplychain.common.util.LoginUserUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
@@ -33,17 +53,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-
-import com.supplychain.common.exception.BusinessException;
-import com.supplychain.common.enums.StatusEnum;
-
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 要货单 Service 实现
@@ -99,53 +113,527 @@ public class PurchaseRequestServiceImpl implements PurchaseRequestService {
     private final TransactionTemplate transactionTemplate;
     /** 驳回时把该单采纳的补货建议退回待处理 */
     private final ReplenishmentSuggestionService replenishmentSuggestionService;
+    /** 单店边界：列表与写入的门店 ID 恒取配置，跨店单据直接拒绝 */
+    private final SingleStoreSupport singleStoreSupport;
+    /** 供应商 Mapper，时间轴上的报价供应商名称 */
+    private final SupplierMapper supplierMapper;
+    /** 询价单 Mapper，时间轴沿汇总 ID 反查询价节点 */
+    private final InquiryOrderMapper inquiryOrderMapper;
+    /** 询价明细 Mapper，用于认定询价是否覆盖本单商品 */
+    private final InquiryOrderItemMapper inquiryOrderItemMapper;
+    /** 报价单 Mapper，时间轴报价节点 */
+    private final QuoteMapper quoteMapper;
+    /** 报价明细 Mapper，由报价回溯采购单 */
+    private final QuoteItemMapper quoteItemMapper;
+    /** 采购单 Mapper，时间轴的采购与履约节点 */
+    private final PurchaseOrderMapper purchaseOrderMapper;
+    /** 采购单明细 Mapper，由报价明细关联到采购单 */
+    private final PurchaseOrderItemMapper purchaseOrderItemMapper;
 
-    // 分页查询
+    private static final DateTimeFormatter TIMELINE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    // 列表与详情
 
     /**
-     * 要货单分页查询，支持按门店、单号关键字、状态、紧急程度与创建时间区间过滤，按创建时间倒序
+     * 要货单分页查询：恒定限定配置门店，支持单号关键字、状态、紧急程度与创建时间区间过滤，
+     * 每行连同明细、驳回原因与商品摘要一起返回，列表与详情读同一份结构
      *
      * @param param   分页参数
-     * @param queryVO 查询条件，可为空
+     * @param queryVO 查询条件
      * @return 要货单分页结果
      */
     @Override
-    public PageResult<PurchaseRequest> page(PageParam param, PurchaseRequestQueryVO queryVO) {
+    public PageResult<PurchaseRequestDetailDTO> page(PageParam param, PurchaseRequestQueryVO queryVO) {
+        Long storeId = singleStoreSupport.currentStoreId();
         Page<PurchaseRequest> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<PurchaseRequest> wrapper = new LambdaQueryWrapper<PurchaseRequest>()
-                .eq(queryVO != null && queryVO.getStoreId() != null, PurchaseRequest::getStoreId, queryVO.getStoreId())
-                .like(queryVO != null && queryVO.getKeyword() != null && !queryVO.getKeyword().isEmpty(), 
-                        PurchaseRequest::getRequestNo, queryVO.getKeyword())
-                .eq(queryVO != null && queryVO.getStatus() != null && !queryVO.getStatus().isEmpty(), 
-                        PurchaseRequest::getStatus, queryVO.getStatus())
-                .eq(queryVO != null && queryVO.getUrgency() != null && !queryVO.getUrgency().isEmpty(), 
-                        PurchaseRequest::getUrgentLevel, queryVO.getUrgency())
-                .ge(queryVO != null && queryVO.getStartTime() != null, 
-                        PurchaseRequest::getCreateTime, queryVO.getStartTime())
-                .le(queryVO != null && queryVO.getEndTime() != null, 
-                        PurchaseRequest::getCreateTime, queryVO.getEndTime())
+                .eq(PurchaseRequest::getStoreId, storeId)
+                .like(isNotBlank(queryVO.getKeyword()), PurchaseRequest::getRequestNo, queryVO.getKeyword())
+                .eq(isNotBlank(queryVO.getStatus()), PurchaseRequest::getStatus, queryVO.getStatus())
+                .eq(isNotBlank(queryVO.getUrgency()), PurchaseRequest::getUrgentLevel, queryVO.getUrgency())
+                .ge(queryVO.getStartTime() != null, PurchaseRequest::getCreateTime, queryVO.getStartTime())
+                .le(queryVO.getEndTime() != null, PurchaseRequest::getCreateTime, queryVO.getEndTime())
                 .orderByDesc(PurchaseRequest::getCreateTime);
+        // 已读过的驳回单仍留在「全部 / 已驳回」里可回看，只是不再计入门店首页待办
+        if (Integer.valueOf(1).equals(queryVO.getRejectedUnread())) {
+            wrapper.eq(PurchaseRequest::getStatus, StatusEnum.AuditStatus.REJECTED.getValue())
+                    .isNull(PurchaseRequest::getRejectAckTime);
+        }
         Page<PurchaseRequest> result = purchaseRequestMapper.selectPage(page, wrapper);
-        return PageResult.of(result.getRecords(), result.getTotal(), param.getPageNum(), param.getPageSize());
+        if (result.getRecords().isEmpty()) {
+            return PageResult.of(Collections.emptyList(), result.getTotal(), param.getPageNum(), param.getPageSize());
+        }
+
+        List<Long> requestIds = result.getRecords().stream().map(PurchaseRequest::getId).collect(Collectors.toList());
+        Map<Long, List<PurchaseRequestItem>> itemsByRequestId = purchaseRequestItemMapper.selectList(
+                        new LambdaQueryWrapper<PurchaseRequestItem>().in(PurchaseRequestItem::getRequestId, requestIds))
+                .stream().collect(Collectors.groupingBy(PurchaseRequestItem::getRequestId));
+        Map<Long, String> rejectReasonByRequestId = latestRejectReasons(requestIds);
+
+        List<PurchaseRequestDetailDTO> records = result.getRecords().stream().map(request -> {
+            PurchaseRequestDetailDTO dto = convertToDetailDTO(request);
+            List<PurchaseRequestItem> items = itemsByRequestId.getOrDefault(request.getId(), Collections.emptyList());
+            applyItems(dto, items);
+            dto.setRejectReason(rejectReasonByRequestId.get(request.getId()));
+            return dto;
+        }).collect(Collectors.toList());
+
+        return PageResult.of(records, result.getTotal(), param.getPageNum(), param.getPageSize());
     }
 
     /**
-     * 查询要货单详情，同时装载其全部要货明细
+     * 要货单详情：校验归属本店，装载明细与流程时间轴
      *
      * @param id 要货单 ID
-     * @return 要货单详情，不存在时返回 null
+     * @return 要货单详情
      */
     @Override
-    public PurchaseRequest getById(Long id) {
+    public PurchaseRequestDetailDTO detail(Long id) {
         PurchaseRequest request = purchaseRequestMapper.selectById(id);
-        if (request != null) {
-            List<PurchaseRequestItem> items = purchaseRequestItemMapper.selectList(
-                    new LambdaQueryWrapper<PurchaseRequestItem>()
-                            .eq(PurchaseRequestItem::getRequestId, id));
-            request.setItems(items);
+        if (request == null) {
+            throw new BusinessException("PURCHASE_REQUEST_NOT_FOUND", "要货单不存在");
         }
+        singleStoreSupport.requireStoreId(request.getStoreId());
+
+        PurchaseRequestDetailDTO dto = convertToDetailDTO(request);
+        List<PurchaseRequestItem> items = purchaseRequestItemMapper.selectList(
+                new LambdaQueryWrapper<PurchaseRequestItem>().eq(PurchaseRequestItem::getRequestId, id));
+        applyItems(dto, items);
+        String rejectReason = latestRejectReasons(List.of(id)).get(id);
+        dto.setRejectReason(rejectReason);
+        dto.setTimeline(buildTimeline(request, items, rejectReason));
+        return dto;
+    }
+
+    /**
+     * 新建要货单：生成 PR 前缀单号，状态置为待审核，逐条写入明细并快照商品信息，
+     * 再向后台推送提交通知
+     *
+     * @param vo 要货单创建参数，含期望到货时间、紧急程度、备注与商品明细
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void create(PurchaseRequestCreateVO vo) {
+        Long storeId = singleStoreSupport.currentStoreId();
+
+        PurchaseRequest request = new PurchaseRequest();
+        request.setRequestNo("PR" + IdUtil.getSnowflakeNextIdStr());
+        request.setStoreId(storeId);
+        Store store = storeMapper.selectById(storeId);
+        request.setStoreName(store != null ? store.getStoreName() : "");
+        request.setExpectedArrivalTime(vo.getExpectedArrivalTime());
+        request.setUrgentLevel(vo.getUrgentLevel() != null ? vo.getUrgentLevel() : "NORMAL");
+        request.setRemark(vo.getRemark() != null ? vo.getRemark() : "");
+        request.setStatus(StatusEnum.AuditStatus.PENDING_AUDIT.getValue());
+        purchaseRequestMapper.insert(request);
+
+        // 批量查询商品信息，避免循环内逐条查询
+        List<Long> productIds = vo.getItems().stream()
+                .map(PurchaseRequestCreateVO.ItemVO::getProductId)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, Product> productMap = productMapper.selectBatchIds(productIds).stream()
+                .collect(Collectors.toMap(Product::getId, product -> product));
+
+        for (PurchaseRequestCreateVO.ItemVO itemVO : vo.getItems()) {
+            PurchaseRequestItem item = new PurchaseRequestItem();
+            item.setRequestId(request.getId());
+            item.setProductId(itemVO.getProductId());
+            Product product = productMap.get(itemVO.getProductId());
+            if (product == null) {
+                throw new BusinessException("PRODUCT_NOT_FOUND", "商品不存在，请重新选择");
+            }
+            item.setProductName(product.getProductName());
+            item.setProductCode(product.getProductCode());
+            item.setSpecification(product.getSpecification());
+            item.setUnit(product.getUnit());
+            item.setReferencePrice(product.getReferencePrice());
+            item.setQuantity(DecimalScale.quantity(itemVO.getQuantity()));
+            item.setRemark(itemVO.getRemark() != null ? itemVO.getRemark() : "");
+            purchaseRequestItemMapper.insert(item);
+        }
+
+        // 建议行与明细商品一一对应：同一商品重复出现时只认第一条，避免一个建议被两条明细共用
+        Map<Long, Long> suggestionByProduct = new LinkedHashMap<>();
+        for (PurchaseRequestCreateVO.ItemVO itemVO : vo.getItems()) {
+            if (itemVO.getSuggestionId() != null) {
+                suggestionByProduct.putIfAbsent(itemVO.getProductId(), itemVO.getSuggestionId());
+            }
+        }
+        replenishmentSuggestionService.adopt(storeId, suggestionByProduct, request.getId());
+
+        sysNotificationService.notifyRequestSubmitted(request.getStoreName(),
+                request.getRequestNo(), vo.getItems().size());
+        log.info("[要货单新建] 完成，ID: {}, 单号: {}", request.getId(), request.getRequestNo());
+    }
+
+    /**
+     * 撤回待审核的要货单，后台已审核的单据不允许撤回
+     *
+     * @param id 要货单 ID
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void withdraw(Long id) {
+        PurchaseRequest request = requireOwnRequest(id);
+        if (!StatusEnum.AuditStatus.PENDING_AUDIT.getValue().equals(request.getStatus())) {
+            throw new BusinessException("OPERATION_NOT_ALLOWED", "仅待审核状态的要货单可以撤回");
+        }
+        // 条件更新防并发：后台刚好审核通过时撤回不得生效
+        int affected = purchaseRequestMapper.update(null, new LambdaUpdateWrapper<PurchaseRequest>()
+                .eq(PurchaseRequest::getId, id)
+                .eq(PurchaseRequest::getStatus, StatusEnum.AuditStatus.PENDING_AUDIT.getValue())
+                .set(PurchaseRequest::getStatus, StatusEnum.AuditStatus.WITHDRAWN.getValue()));
+        if (affected != 1) {
+            throw new BusinessException("OPERATION_NOT_ALLOWED", "要货单状态已变更，请刷新后重试");
+        }
+        log.info("[要货单撤回] 完成，ID: {}, 单号: {}", id, request.getRequestNo());
+        // 撤回后这张单不再有既成事实可比：已采纳的建议行退回待处置
+        replenishmentSuggestionService.invalidateByRequest(request.getStoreId(), id);
+    }
+
+    /**
+     * 确认已查看驳回原因，用于清零门店首页待办里的驳回提醒
+     *
+     * @param id 要货单 ID
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void ackRejected(Long id) {
+        PurchaseRequest request = requireOwnRequest(id);
+        String rejected = StatusEnum.AuditStatus.REJECTED.getValue();
+        // 非驳回单直接忽略：待办清零只针对驳回，误调不该留下标记
+        if (!rejected.equals(request.getStatus())) {
+            return;
+        }
+        // 条件更新保幂等：重复确认不覆盖首次查看时间，也就没有「再次已读」这件事可记
+        int rows = purchaseRequestMapper.update(null, new LambdaUpdateWrapper<PurchaseRequest>()
+                .eq(PurchaseRequest::getId, id)
+                .eq(PurchaseRequest::getStatus, rejected)
+                .isNull(PurchaseRequest::getRejectAckTime)
+                .set(PurchaseRequest::getRejectAckTime, LocalDateTime.now()));
+        if (rows > 0) {
+            log.info("[要货单驳回已读] ID: {}, 单号: {}", id, request.getRequestNo());
+        }
+    }
+
+    /**
+     * 读取并按本店边界校验要货单
+     */
+    private PurchaseRequest requireOwnRequest(Long id) {
+        PurchaseRequest request = purchaseRequestMapper.selectById(id);
+        if (request == null) {
+            throw new BusinessException("PURCHASE_REQUEST_NOT_FOUND", "要货单不存在");
+        }
+        singleStoreSupport.requireStoreId(request.getStoreId());
         return request;
     }
+
+    private PurchaseRequestDetailDTO convertToDetailDTO(PurchaseRequest request) {
+        PurchaseRequestDetailDTO dto = new PurchaseRequestDetailDTO();
+        dto.setId(request.getId());
+        dto.setRequestNo(request.getRequestNo());
+        dto.setStoreName(request.getStoreName() != null ? request.getStoreName() : "");
+        dto.setExpectedArrivalTime(request.getExpectedArrivalTime());
+        dto.setUrgentLevel(request.getUrgentLevel());
+        dto.setStatus(request.getStatus());
+        dto.setRemark(request.getRemark());
+        dto.setCreateTime(request.getCreateTime());
+        return dto;
+    }
+
+    /**
+     * 明细与由明细派生的摘要一起装载，列表与详情走同一段代码；
+     * 涉及供应商数只在详情里算，列表没有页面在用，不必每行多查两次绑定表
+     */
+    private void applyItems(PurchaseRequestDetailDTO dto, List<PurchaseRequestItem> items) {
+        boolean costVisible = CostVisibilityUtil.costVisible();
+        dto.setItems(items.stream().map(item -> {
+            PurchaseRequestItemDTO itemDTO = new PurchaseRequestItemDTO();
+            itemDTO.setId(item.getId());
+            itemDTO.setProductId(item.getProductId());
+            itemDTO.setProductName(item.getProductName());
+            itemDTO.setProductCode(item.getProductCode());
+            itemDTO.setSpecification(item.getSpecification());
+            itemDTO.setUnit(item.getUnit());
+            itemDTO.setQuantity(item.getQuantity());
+            // 参考进价属成本口径：缺 wmsCost:view 时不下发，门店端与后台同一判定
+            itemDTO.setReferencePrice(costVisible ? item.getReferencePrice() : null);
+            itemDTO.setRemark(item.getRemark());
+            return itemDTO;
+        }).collect(Collectors.toList()));
+        dto.setItemCount(items.size());
+        // 摘要格式与收货、采购列表一致：首个商品名 + 合计项数
+        dto.setProductSummary(items.isEmpty() ? "" :
+                items.get(0).getProductName() + " 等" + items.size() + "项");
+    }
+
+    /**
+     * 批量取这些要货单最近一次驳回原因，未驳回或无日志的单不在结果里
+     */
+    private Map<Long, String> latestRejectReasons(List<Long> requestIds) {
+        List<PurchaseRequestReviewLog> logs = reviewLogMapper.selectList(
+                new LambdaQueryWrapper<PurchaseRequestReviewLog>()
+                        .in(PurchaseRequestReviewLog::getRequestId, requestIds)
+                        .eq(PurchaseRequestReviewLog::getReviewResult, 1)
+                        .orderByDesc(PurchaseRequestReviewLog::getId));
+        Map<Long, String> reasonByRequestId = new HashMap<>();
+        for (PurchaseRequestReviewLog log : logs) {
+            reasonByRequestId.putIfAbsent(log.getRequestId(), log.getRejectReason());
+        }
+        return reasonByRequestId;
+    }
+
+    private boolean isNotBlank(String value) {
+        return value != null && !value.isEmpty();
+    }
+
+    /**
+     * 构建要货单流程时间轴：要货与审核节点来自单据状态，询价、报价、采购与履约节点
+     * 沿「汇总明细 → 询价单 → 报价单 → 采购单」链路批量反查，避免逐节点回表
+     *
+     * @param request      要货单
+     * @param items        要货单明细
+     * @param rejectReason 最近一次驳回原因，仅驳回单使用
+     * @return 按时间正序排列的节点列表
+     */
+    private List<PurchaseRequestTimelineDTO> buildTimeline(PurchaseRequest request, List<PurchaseRequestItem> items,
+                                                           String rejectReason) {
+        List<PurchaseRequestTimelineDTO> timeline = new ArrayList<>();
+
+        timeline.add(PurchaseRequestTimelineDTO.builder()
+                .title("提交要货申请")
+                .detail("门店提交了要货申请")
+                .time(formatDateTime(request.getCreateTime()))
+                .active(true)
+                .type("request")
+                .relatedId(request.getId())
+                .relatedNo(request.getRequestNo())
+                .build());
+
+        // 逐个状态显式匹配，未知状态不产出审核节点，避免被当成审核通过
+        if (StatusEnum.AuditStatus.REJECTED.getValue().equals(request.getStatus())) {
+            String detail = "要货申请审核未通过";
+            if (isNotBlank(rejectReason)) {
+                detail += "，原因：" + rejectReason;
+            }
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("审核驳回").detail(detail).time(formatDateTime(request.getUpdateTime()))
+                    .active(true).type("audit").build());
+        } else if (StatusEnum.AuditStatus.WITHDRAWN.getValue().equals(request.getStatus())) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("撤回要货申请").detail("门店主动撤回了要货申请").time(formatDateTime(request.getUpdateTime()))
+                    .active(true).type("audit").build());
+        } else if (StatusEnum.AuditStatus.APPROVED.getValue().equals(request.getStatus())) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("审核通过").detail("审核通过，进入需求汇总").time(formatDateTime(request.getUpdateTime()))
+                    .active(true).type("audit").build());
+        }
+
+        FlowData flowData = batchQueryFlowData(items);
+
+        for (InquiryOrder inquiry : flowData.inquiries) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("发起询价")
+                    .detail(String.format("已发起询价，涉及%d个商品",
+                            flowData.inquiryItemCountMap.getOrDefault(inquiry.getId(), 0)))
+                    .time(formatDateTime(inquiry.getCreateTime()))
+                    .active(true)
+                    .type("inquiry")
+                    .relatedId(inquiry.getId())
+                    .relatedNo(inquiry.getInquiryNo())
+                    .build());
+        }
+
+        for (Quote quote : flowData.quotes) {
+            if (quote.getQuoteSubmitTime() == null) {
+                continue;
+            }
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("供应商报价")
+                    .detail(flowData.supplierNameMap.getOrDefault(quote.getSupplierId(), "未知供应商") + " 已提交报价")
+                    .time(formatDateTime(quote.getQuoteSubmitTime()))
+                    .active(true)
+                    .type("quote")
+                    .relatedId(quote.getId())
+                    .build());
+        }
+
+        // 采购金额属于进价口径，无成本权限的角色只看得到单据已生成
+        boolean costVisible = CostVisibilityUtil.costVisible();
+        for (PurchaseOrder order : flowData.purchaseOrders) {
+            String detail = costVisible
+                    ? String.format("已生成采购单，总金额￥%.2f",
+                    order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO)
+                    : "已生成采购单";
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("生成采购单").detail(detail).time(formatDateTime(order.getCreateTime()))
+                    .active(true).type("purchase").relatedId(order.getId()).relatedNo(order.getOrderNo())
+                    .build());
+        }
+
+        addFulfillmentNodes(timeline, flowData.purchaseOrders);
+
+        // 时间字符串格式统一为 yyyy-MM-dd HH:mm，字典序即时间序；履约节点多为「进行中」，无时间的排在末尾
+        timeline.sort(Comparator.comparing((PurchaseRequestTimelineDTO node) ->
+                isNotBlank(node.getTime()) ? node.getTime() : "9999"));
+        return timeline;
+    }
+
+    /**
+     * 以最新一张采购单的状态追加履约节点：单店一张采购单只有一个当前状态，只产出对应那一个节点
+     */
+    private void addFulfillmentNodes(List<PurchaseRequestTimelineDTO> timeline, List<PurchaseOrder> orders) {
+        if (orders.isEmpty()) {
+            return;
+        }
+        PurchaseOrder latest = orders.stream()
+                .max(Comparator.comparing(PurchaseOrder::getCreateTime))
+                .orElse(null);
+        if (latest == null) {
+            return;
+        }
+        String status = latest.getStatus();
+        if (StatusEnum.PurchaseOrderStatus.PICKING.getValue().equals(status)) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("待配货").detail("等待供应商配货").time("")
+                    .active(true).type("delivery").build());
+        } else if (StatusEnum.PurchaseOrderStatus.PICKED.getValue().equals(status)) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("配货完成").detail("供应商配货完成").time("")
+                    .active(true).type("delivery").build());
+        } else if (StatusEnum.PurchaseOrderStatus.SHIPPED.getValue().equals(status)
+                || StatusEnum.PurchaseOrderStatus.STORE_PENDING_RECEIVE.getValue().equals(status)) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("已发货").detail("供应商已发货，等待门店收货").time("")
+                    .active(true).type("delivery").build());
+        } else if (StatusEnum.PurchaseOrderStatus.ABNORMAL.getValue().equals(status)) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("履约异常").detail("采购订单异常").time(formatDateTime(latest.getUpdateTime()))
+                    .active(true).type("receipt").build());
+        } else if (StatusEnum.PurchaseOrderStatus.RECEIVED.getValue().equals(status)) {
+            timeline.add(PurchaseRequestTimelineDTO.builder()
+                    .title("已收货").detail("门店已签收，流程完成").time(formatDateTime(latest.getUpdateTime()))
+                    .active(true).type("receipt").build());
+        }
+    }
+
+    /**
+     * 沿汇总明细反查询价、报价与采购单，一次取回时间轴需要的全过程数据
+     */
+    private FlowData batchQueryFlowData(List<PurchaseRequestItem> items) {
+        FlowData flowData = new FlowData();
+
+        List<Long> requestItemIds = items.stream()
+                .map(PurchaseRequestItem::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (requestItemIds.isEmpty()) {
+            return flowData;
+        }
+
+        List<DemandAggregateItem> aggregateItems = demandAggregateItemMapper.selectList(
+                new LambdaQueryWrapper<DemandAggregateItem>()
+                        .in(DemandAggregateItem::getRequestItemId, requestItemIds));
+        Set<Long> aggregateItemIds = aggregateItems.stream()
+                .map(DemandAggregateItem::getId)
+                .collect(Collectors.toSet());
+        Set<Long> aggregateIds = aggregateItems.stream()
+                .map(DemandAggregateItem::getAggregateId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (aggregateIds.isEmpty()) {
+            return flowData;
+        }
+
+        List<InquiryOrder> inquiries = inquiryOrderMapper.selectList(
+                new LambdaQueryWrapper<InquiryOrder>().in(InquiryOrder::getAggregateId, aggregateIds));
+        if (inquiries.isEmpty()) {
+            return flowData;
+        }
+        flowData.inquiries = inquiries;
+
+        Set<Long> inquiryIds = inquiries.stream().map(InquiryOrder::getId).collect(Collectors.toSet());
+        // 一张询价单覆盖多个需求汇总，只统计明细落在本单汇总条目上的那些行
+        Set<Long> relatedInquiryItemIds = new HashSet<>();
+        for (InquiryOrderItem inquiryItem : inquiryOrderItemMapper.selectList(
+                new LambdaQueryWrapper<InquiryOrderItem>().in(InquiryOrderItem::getInquiryId, inquiryIds))) {
+            List<Long> boundAggregateItemIds = parseAggregateItemIds(inquiryItem.getAggregateItemIds());
+            if (boundAggregateItemIds.stream().anyMatch(aggregateItemIds::contains)) {
+                flowData.inquiryItemCountMap.merge(inquiryItem.getInquiryId(), 1, Integer::sum);
+                relatedInquiryItemIds.add(inquiryItem.getId());
+            }
+        }
+        if (relatedInquiryItemIds.isEmpty()) {
+            return flowData;
+        }
+
+        List<QuoteItem> quoteItems = quoteItemMapper.selectList(
+                new LambdaQueryWrapper<QuoteItem>().in(QuoteItem::getInquiryItemId, relatedInquiryItemIds));
+        Set<Long> quoteIds = quoteItems.stream().map(QuoteItem::getQuoteId).collect(Collectors.toSet());
+        if (quoteIds.isEmpty()) {
+            return flowData;
+        }
+
+        flowData.quotes = quoteMapper.selectList(new LambdaQueryWrapper<Quote>().in(Quote::getId, quoteIds));
+        Set<Long> supplierIds = flowData.quotes.stream()
+                .map(Quote::getSupplierId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!supplierIds.isEmpty()) {
+            flowData.supplierNameMap = supplierMapper.selectList(
+                            new LambdaQueryWrapper<Supplier>().in(Supplier::getId, supplierIds)).stream()
+                    .collect(Collectors.toMap(Supplier::getId, Supplier::getSupplierName, (a, b) -> a));
+        }
+
+        List<Long> quoteItemIds = quoteItems.stream().map(QuoteItem::getId).collect(Collectors.toList());
+        Set<Long> orderIds = purchaseOrderItemMapper.selectList(
+                        new LambdaQueryWrapper<PurchaseOrderItem>()
+                                .in(PurchaseOrderItem::getQuoteItemId, quoteItemIds)).stream()
+                .map(PurchaseOrderItem::getOrderId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!orderIds.isEmpty()) {
+            // 时间轴只讲履约过的主线：待审核、驳回与作废的采购单还没真正买过，列出来会把金额算进已采购
+            flowData.purchaseOrders = purchaseOrderMapper.selectList(
+                    new LambdaQueryWrapper<PurchaseOrder>()
+                            .in(PurchaseOrder::getId, orderIds)
+                            .notIn(PurchaseOrder::getStatus, StatusEnum.PurchaseOrderStatus.INACTIVE_VALUES));
+        }
+        return flowData;
+    }
+
+    /**
+     * 询价明细的汇总条目关联是 JSON 数组，脏值按空处理，不让一行坏数据打断整条时间轴
+     */
+    private List<Long> parseAggregateItemIds(String json) {
+        if (json == null || json.isEmpty()) {
+            return Collections.emptyList();
+        }
+        try {
+            return JSONUtil.toList(json, Long.class);
+        } catch (Exception e) {
+            log.warn("[要货时间轴] 询价明细汇总关联解析失败: {}", json);
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * 按 yyyy-MM-dd HH:mm 格式化时间轴时间，入参为空时返回空字符串
+     */
+    private String formatDateTime(LocalDateTime dateTime) {
+        return dateTime == null ? "" : dateTime.format(TIMELINE_FORMATTER);
+    }
+
+    /** 时间轴反查到的过程单据 */
+    private static class FlowData {
+        List<InquiryOrder> inquiries = new ArrayList<>();
+        List<Quote> quotes = new ArrayList<>();
+        List<PurchaseOrder> purchaseOrders = new ArrayList<>();
+        Map<Long, Integer> inquiryItemCountMap = new HashMap<>();
+        Map<Long, String> supplierNameMap = new HashMap<>();
+    }
+
 
     // 审核功能
 
@@ -203,13 +691,13 @@ public class PurchaseRequestServiceImpl implements PurchaseRequestService {
 
         saveReviewLog(id, reviewResult, rejectReason);
 
-        // 通过后由调用方在事务外触发需求汇总；驳回则通知门店
+        // 通过后由调用方在事务外触发需求汇总；两种审核结果都给员工留一条消息
         if ("pass".equals(result)) {
-            sysNotificationService.notifyRequestApproved(request.getStoreId(), request.getRequestNo());
+            sysNotificationService.notifyRequestApproved(request.getRequestNo());
         } else {
             // 驳回后这张单不再有既成事实：把该单采纳的补货建议退回待处理
             replenishmentSuggestionService.invalidateByRequest(request.getStoreId(), id);
-            sysNotificationService.notifyRequestRejected(request.getStoreId(), request.getRequestNo(), rejectReason);
+            sysNotificationService.notifyRequestRejected(request.getRequestNo(), rejectReason);
         }
 
         log.info("[要货单审核] 完成，ID: {}, 新状态: {}", id, newStatus);

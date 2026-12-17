@@ -47,9 +47,9 @@ public class SaleMarginServiceImpl implements SaleMarginService {
         String keyword = query.getKeyword() != null && !query.getKeyword().isBlank()
                 ? query.getKeyword().trim() : null;
         List<SaleMarginAggDTO> sales = saleMarginMapper.selectSalesAgg(
-                query.getStoreId(), keyword, query.getStartTime(), query.getEndTime());
+                keyword, query.getStartTime(), query.getEndTime());
         List<SaleMarginAggDTO> returns = saleMarginMapper.selectReturnsAgg(
-                query.getStoreId(), keyword, query.getStartTime(), query.getEndTime());
+                keyword, query.getStartTime(), query.getEndTime());
 
         Map<String, SaleMarginRowDTO> rows = new LinkedHashMap<>();
         for (SaleMarginAggDTO agg : sales) {
@@ -94,8 +94,8 @@ public class SaleMarginServiceImpl implements SaleMarginService {
         report.setNetCostAmount(costAmount.subtract(refundCostAmount));
         report.setGrossProfit(report.getNetSalesAmount().subtract(report.getNetCostAmount()));
         report.setGrossRate(rate(report.getGrossProfit(), report.getNetSalesAmount()));
-        log.info("[毛利报表] storeId: {}, keyword: {}, rows: {}, netSales: {}, gross: {}",
-                query.getStoreId(), keyword, items.size(), report.getNetSalesAmount(), report.getGrossProfit());
+        log.info("[毛利报表] keyword: {}, rows: {}, netSales: {}, gross: {}",
+                keyword, items.size(), report.getNetSalesAmount(), report.getGrossProfit());
         return report;
     }
 

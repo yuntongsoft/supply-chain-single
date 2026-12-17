@@ -26,6 +26,7 @@ import com.supplychain.module.wms.mapper.WmsStocktakeItemMapper;
 import com.supplychain.module.wms.mapper.WmsStocktakeOrderMapper;
 import com.supplychain.module.wms.service.WmsStocktakeService;
 import com.supplychain.module.wms.support.StoreWarehouseSupport;
+import com.supplychain.module.wms.support.WmsCostViewSupport;
 import com.supplychain.module.wms.support.WmsProductSupport;
 import com.supplychain.module.wms.support.WmsSourceType;
 import com.supplychain.module.wms.support.WmsStocktakeSupport;
@@ -82,7 +83,7 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
     public PageResult<WmsStocktakeOrderDTO> pageStocktake(PageParam param, WmsStocktakeQueryVO query) {
         Page<WmsStocktakeOrder> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<WmsStocktakeOrder> wrapper = new LambdaQueryWrapper<WmsStocktakeOrder>()
-                .eq(query.getStoreId() != null, WmsStocktakeOrder::getStoreId, query.getStoreId())
+                .eq(WmsStocktakeOrder::getStoreId, singleStoreSupport.currentStoreId())
                 .eq(hasText(query.getStocktakeType()), WmsStocktakeOrder::getStocktakeType, query.getStocktakeType())
                 .eq(hasText(query.getStatus()), WmsStocktakeOrder::getStatus, query.getStatus())
                 // 与列表展示的「清点日期」同源；未生效的单子也有清点日期，不会漏在时间区间外
@@ -105,14 +106,12 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
     }
 
     @Override
-    public WmsStocktakeOrderDTO detail(Long id, Long storeId) {
+    public WmsStocktakeOrderDTO detail(Long id) {
         WmsStocktakeOrder order = stocktakeOrderMapper.selectById(id);
         if (order == null) {
             throw new BusinessException("STOCKTAKE_NOT_FOUND", "盘点单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权查看该盘点单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         List<WmsStocktakeItem> items = stocktakeItemMapper.selectList(new LambdaQueryWrapper<WmsStocktakeItem>()
                 .eq(WmsStocktakeItem::getStocktakeId, id)
                 .orderByAsc(WmsStocktakeItem::getProductCode)
@@ -125,17 +124,14 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(WmsStocktakeSaveVO saveVO, Long storeId) {
+    public Long create(WmsStocktakeSaveVO saveVO) {
         if (saveVO == null) {
             throw new BusinessException("PARAM_INVALID", "盘点单入参不能为空");
         }
         String stocktakeType = saveVO.getStocktakeType();
         stocktakeSupport.requireInitiable(stocktakeType);
 
-        Long targetStoreId = singleStoreSupport.coerceStoreId(storeId != null ? storeId : saveVO.getStoreId());
-        if (targetStoreId == null) {
-            throw new BusinessException("PARAM_INVALID", "请选择盘点门店");
-        }
+        Long targetStoreId = singleStoreSupport.currentStoreId();
         // 锁住门店行，串行化同一门店的盘点发起，避免并发请求同时通过“单一全盘”校验
         Store store = storeMapper.selectOne(new LambdaQueryWrapper<Store>()
                 .eq(Store::getId, targetStoreId)
@@ -143,6 +139,8 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
         if (store == null) {
             throw new BusinessException("STORE_NOT_FOUND", "门店不存在");
         }
+        String sourceType = WmsSourceType.channelFromSession();
+        boolean fromStore = WmsSourceType.STORE_SUBMIT.equals(sourceType);
 
         WmsWarehouse warehouse = storeWarehouseSupport.ensureWarehouse(targetStoreId);
         boolean full = StatusEnum.WmsStocktakeType.FULL.getValue().equals(stocktakeType);
@@ -165,7 +163,7 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
         order.setWarehouseId(warehouse.getId());
         order.setStoreId(targetStoreId);
         order.setStocktakeType(stocktakeType);
-        order.setSourceType(storeId != null ? WmsSourceType.STORE_SUBMIT : WmsSourceType.MANUAL);
+        order.setSourceType(sourceType);
         order.setCheckDate(saveVO.getCheckDate() != null ? saveVO.getCheckDate() : LocalDate.now());
         order.setStatus(status);
         order.setOperatorId(LoginUserUtil.getOperatorId());
@@ -179,9 +177,9 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
             stocktakeItemMapper.insert(item);
         }
 
-        // 抽盘一次登记即待审核，当场通知总部；全盘要等门店提交后再通知
-        if (!full && storeId != null) {
-            notificationService.notifyStocktakeSubmitted(targetStoreId, store.getStoreName(),
+        // 抽盘一次登记即待审核，门店发起的当场通知后台；全盘要等提交后再通知
+        if (!full && fromStore) {
+            notificationService.notifyStocktakeSubmitted(store.getStoreName(),
                     order.getStocktakeNo(), items.size());
         }
         log.info("[盘点登记] stocktakeNo: {}, storeId: {}, type: {}, itemCount: {}, diffItems: {}",
@@ -191,11 +189,11 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void saveCount(Long id, WmsStocktakeCountVO countVO, Long storeId) {
+    public void saveCount(Long id, WmsStocktakeCountVO countVO) {
         if (countVO == null || countVO.getItems() == null || countVO.getItems().isEmpty()) {
             throw new BusinessException("PARAM_INVALID", "没有要保存的实盘数据");
         }
-        WmsStocktakeOrder order = lockCountingOrder(id, storeId);
+        WmsStocktakeOrder order = lockCountingOrder(id);
 
         List<WmsStocktakeItem> items = new ArrayList<>(stocktakeItemMapper.selectList(
                 new LambdaQueryWrapper<WmsStocktakeItem>()
@@ -263,8 +261,8 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void submit(Long id, WmsStocktakeSubmitVO submitVO, Long storeId) {
-        WmsStocktakeOrder order = lockCountingOrder(id, storeId);
+    public void submit(Long id, WmsStocktakeSubmitVO submitVO) {
+        WmsStocktakeOrder order = lockCountingOrder(id);
         List<WmsStocktakeItem> items = stocktakeItemMapper.selectList(new LambdaQueryWrapper<WmsStocktakeItem>()
                 .eq(WmsStocktakeItem::getStocktakeId, id));
         long counted = items.stream().filter(item -> item.getActualQty() != null).count();
@@ -296,9 +294,12 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
             throw new BusinessException("INVALID_STATUS", "盘点单状态已变更，请刷新后重试");
         }
 
-        Store store = storeMapper.selectById(order.getStoreId());
-        notificationService.notifyStocktakeSubmitted(order.getStoreId(),
-                store == null ? "" : store.getStoreName(), order.getStocktakeNo(), order.getTotalItems());
+        // 提交通知是给后台的待审核提醒，后台自己登记的单子不必再提醒同一批人
+        if (WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
+            Store store = storeMapper.selectById(order.getStoreId());
+            notificationService.notifyStocktakeSubmitted(
+                    store == null ? "" : store.getStoreName(), order.getStocktakeNo(), order.getTotalItems());
+        }
         log.info("[盘点提交] stocktakeNo: {}, storeId: {}, counted: {}, missed: {}",
                 order.getStocktakeNo(), order.getStoreId(), counted, missed);
     }
@@ -354,11 +355,11 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
             throw new BusinessException("INVALID_STATUS", "盘点单状态已变更，本次审核未生效");
         }
 
-        if (order.getStoreId() != null && WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
+        if (WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
             if (pass) {
-                notificationService.notifyStocktakeApproved(order.getStoreId(), order.getStocktakeNo());
+                notificationService.notifyStocktakeApproved(order.getStocktakeNo());
             } else {
-                notificationService.notifyStocktakeRejected(order.getStoreId(), order.getStocktakeNo(), auditRemark);
+                notificationService.notifyStocktakeRejected(order.getStocktakeNo(), auditRemark);
             }
         }
         log.info("[盘点审核] stocktakeNo: {}, pass: {}, diffItems: {}, auditor: {}",
@@ -367,14 +368,12 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void cancel(Long id, Long storeId) {
+    public void cancel(Long id) {
         WmsStocktakeOrder order = stocktakeOrderMapper.selectByIdForUpdate(id);
         if (order == null) {
             throw new BusinessException("STOCKTAKE_NOT_FOUND", "盘点单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权操作该盘点单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         boolean cancellable = StatusEnum.WmsStocktakeStatus.PENDING_AUDIT.getValue().equals(order.getStatus())
                 || StatusEnum.WmsStocktakeStatus.COUNTING.getValue().equals(order.getStatus());
         if (!cancellable) {
@@ -393,9 +392,10 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
             throw new BusinessException("INVALID_STATUS", "盘点单状态已变更，请刷新后重试");
         }
 
-        // 门店自己撤回无需通知，总部代作废才告知门店结果
-        if (storeId == null && WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
-            notificationService.notifyStocktakeCancelled(order.getStoreId(), order.getStocktakeNo());
+        // 提交人自己撤回不算新消息，别人代作废才告知结果
+        if (WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())
+                && !Objects.equals(LoginUserUtil.getOperatorId(), order.getOperatorId())) {
+            notificationService.notifyStocktakeCancelled(order.getStocktakeNo());
         }
         log.info("[盘点作废] stocktakeNo: {}, storeId: {}", order.getStocktakeNo(), order.getStoreId());
     }
@@ -403,14 +403,12 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
     /**
      * 加锁读单并确认仍在盘点中，避免保存与提交交叉执行
      */
-    private WmsStocktakeOrder lockCountingOrder(Long id, Long storeId) {
+    private WmsStocktakeOrder lockCountingOrder(Long id) {
         WmsStocktakeOrder order = stocktakeOrderMapper.selectByIdForUpdate(id);
         if (order == null) {
             throw new BusinessException("STOCKTAKE_NOT_FOUND", "盘点单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权操作该盘点单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         if (!StatusEnum.WmsStocktakeStatus.COUNTING.getValue().equals(order.getStatus())) {
             throw new BusinessException("INVALID_STATUS", "该盘点单不在盘点中，不能继续录入");
         }
@@ -655,6 +653,7 @@ public class WmsStocktakeServiceImpl implements WmsStocktakeService {
         dto.setRemark(order.getRemark());
         dto.setItems(items.stream().map(item -> toItemDTO(item, lockedQtyMap, lastOutboundMap))
                 .collect(Collectors.toList()));
+        WmsCostViewSupport.maskStocktake(dto);
         return dto;
     }
 

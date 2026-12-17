@@ -16,9 +16,6 @@ import java.time.LocalDateTime;
 @Schema(description = "毛利报表查询参数")
 public class SaleMarginQueryVO {
 
-    @Schema(description = "门店ID，为空表示全部门店")
-    private Long storeId;
-
     @Schema(description = "商品编码或名称关键字")
     private String keyword;
 

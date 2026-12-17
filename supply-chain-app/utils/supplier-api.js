@@ -1,30 +1,8 @@
 import request, { getBaseUrl, resolveFilePreviewUrl } from './request'
 
-export function supplierLogin(data) {
-  return request({
-    url: '/api/supplier/auth/login',
-    method: 'POST',
-    data
-  })
-}
-
-export function supplierLogout() {
-  return request({
-    url: '/api/supplier/auth/logout',
-    method: 'POST'
-  })
-}
-
 export function getSupplierInfo() {
   return request({
     url: '/api/supplier/auth/info',
-    method: 'GET'
-  })
-}
-
-export function getSupplierStats() {
-  return request({
-    url: '/api/supplier/stats',
     method: 'GET'
   })
 }
@@ -147,14 +125,6 @@ export function getFilePreviewUrl(id) {
   })
 }
 
-export function getSupplierQuoteList(params) {
-  return request({
-    url: '/api/supplier/quote/list',
-    method: 'GET',
-    params
-  })
-}
-
 export function getMyQuoteDetail(inquiryId) {
   return request({
     url: '/api/supplier/quote/' + inquiryId + '/my-quote',
@@ -201,14 +171,6 @@ export function submitFulfillmentShip(id, data) {
   })
 }
 
-export function changeSupplierPassword(data) {
-  return request({
-    url: '/api/supplier/auth/change-password',
-    method: 'POST',
-    data
-  })
-}
-
 export function getNotificationPreference() {
   return request({
     url: '/api/supplier/notification/preference',
@@ -243,14 +205,7 @@ export function getSupplierAbnormalList(params) {
 
 export function getSupplierAbnormalStats() {
   return request({
-    url: '/api/supplier/purchase-order-abnormal/stats',
-    method: 'GET'
-  })
-}
-
-export function getAbnormalListByOrderId(orderId) {
-  return request({
-    url: `/api/supplier/purchase-order-abnormal/order/${orderId}`,
+    url: '/api/supplier/purchase-order-abnormal/statistics',
     method: 'GET'
   })
 }

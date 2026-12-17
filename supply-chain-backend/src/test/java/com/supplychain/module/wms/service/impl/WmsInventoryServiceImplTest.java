@@ -1,13 +1,17 @@
 package com.supplychain.module.wms.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.supplychain.common.config.SingleStoreProperties;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.exception.BusinessException;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import com.supplychain.module.wms.dto.WmsCostItemDTO;
 import com.supplychain.module.wms.dto.WmsCostLogAggDTO;
 import com.supplychain.module.wms.dto.WmsCostReportDTO;
 import com.supplychain.module.wms.dto.WmsInventoryDTO;
+import com.supplychain.module.wms.dto.WmsInventorySummaryDTO;
 import com.supplychain.module.wms.entity.WmsInventory;
 import com.supplychain.module.wms.entity.WmsWarehouse;
 import com.supplychain.module.wms.mapper.WmsInventoryLogMapper;
@@ -18,6 +22,7 @@ import com.supplychain.module.wms.support.WmsStoreNameSupport;
 import com.supplychain.module.wms.vo.WmsCostReportQueryVO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -30,8 +35,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -57,8 +64,7 @@ class WmsInventoryServiceImplTest {
 
     @Test
     void costReportShouldMergeInventoryWithPeriodLogs() {
-        WmsInventoryServiceImpl service = new WmsInventoryServiceImpl(
-                inventoryMapper, inventoryLogMapper, warehouseMapper, storeNameSupport);
+        WmsInventoryServiceImpl service = newService();
         when(inventoryLogMapper.selectCostAgg(null, null, null)).thenReturn(List.of(
                 agg(100L, "P100", "30", "300", "10", "90", "2", "18", "1", "9.5", "3", "27"),
                 agg(300L, "P300", "0", "0", "5", "40", "0", "0", "0", "0", "0", "0")));
@@ -87,8 +93,7 @@ class WmsInventoryServiceImplTest {
 
     @Test
     void costReportShouldRejectReversedPeriod() {
-        WmsInventoryServiceImpl service = new WmsInventoryServiceImpl(
-                inventoryMapper, inventoryLogMapper, warehouseMapper, storeNameSupport);
+        WmsInventoryServiceImpl service = newService();
         WmsCostReportQueryVO query = new WmsCostReportQueryVO();
         query.setStartTime(LocalDateTime.of(2026, 11, 30, 0, 0));
         query.setEndTime(LocalDateTime.of(2026, 11, 1, 0, 0));
@@ -99,8 +104,7 @@ class WmsInventoryServiceImplTest {
 
     @Test
     void costReportShouldAggregateBatchRowsByStoreAndProduct() {
-        WmsInventoryServiceImpl service = new WmsInventoryServiceImpl(
-                inventoryMapper, inventoryLogMapper, warehouseMapper, storeNameSupport);
+        WmsInventoryServiceImpl service = newService();
         when(inventoryLogMapper.selectCostAgg(null, null, null)).thenReturn(List.of());
         // 同一商品两个批次，报表只出一行：数量相加、金额按批次加权
         when(inventoryMapper.selectList(any())).thenReturn(List.of(
@@ -122,8 +126,7 @@ class WmsInventoryServiceImplTest {
 
     @Test
     void pageInventoryShouldMarkExpiryStatusWithWarehouseWarnWindow() {
-        WmsInventoryServiceImpl service = new WmsInventoryServiceImpl(
-                inventoryMapper, inventoryLogMapper, warehouseMapper, storeNameSupport);
+        WmsInventoryServiceImpl service = newService();
         LocalDate today = LocalDate.now();
         when(inventoryMapper.selectPage(any(), any())).thenAnswer(invocation -> {
             Page<WmsInventory> page = invocation.getArgument(0);
@@ -140,7 +143,7 @@ class WmsInventoryServiceImplTest {
                 warehouse(10L, 30), warehouse(20L, 0)));
         when(storeNameSupport.loadStoreNames(anyList())).thenReturn(Map.of(STORE_ID, "北京朝阳店"));
 
-        PageResult<WmsInventoryDTO> result = service.pageInventory(new PageParam(), STORE_ID, null, null);
+        PageResult<WmsInventoryDTO> result = service.pageInventory(new PageParam(), null, null);
 
         List<WmsInventoryDTO> rows = result.getRecords();
         assertEquals(4, rows.size());
@@ -151,6 +154,41 @@ class WmsInventoryServiceImplTest {
         assertEquals(WmsExpirySupport.STATUS_NORMAL, rows.get(2).getExpiryStatus());
         assertNull(rows.get(3).getDaysToExpiry());
         assertNull(rows.get(3).getExpiryStatus());
+    }
+
+    /**
+     * 库存概览只统计配置门店，不能把别的门店的批次算进本店商品数
+     */
+    @Test
+    void summaryShouldCountDistinctProductsOfConfiguredStore() {
+        WmsInventoryServiceImpl service = newService();
+        when(inventoryMapper.selectMaps(any())).thenReturn(List.of(Map.of("product_count", 7)));
+
+        WmsInventorySummaryDTO summary = service.summary();
+
+        assertEquals(Integer.valueOf(7), summary.getProductCount());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<QueryWrapper<WmsInventory>> wrapper = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(inventoryMapper).selectMaps(wrapper.capture());
+        QueryWrapper<WmsInventory> captured = wrapper.getValue();
+        // 条件参数在 SQL 片段渲染时才写入占位符表，先取片段再核对绑定值
+        assertTrue(captured.getSqlSegment().contains("store_id"));
+        assertTrue(captured.getParamNameValuePairs().containsValue(STORE_ID));
+    }
+
+    private WmsInventoryServiceImpl newService() {
+        return new WmsInventoryServiceImpl(inventoryMapper, inventoryLogMapper, warehouseMapper,
+                storeNameSupport, new SingleStoreSupport(singleStore()));
+    }
+
+    /**
+     * 单店版运行期恒定这一家门店：开约束而不是打桩，查询条件才会真的带上门店
+     */
+    private SingleStoreProperties singleStore() {
+        SingleStoreProperties properties = new SingleStoreProperties();
+        properties.setEnabled(true);
+        properties.setStoreId(STORE_ID);
+        return properties;
     }
 
     private void assertDecimal(String expected, BigDecimal actual) {

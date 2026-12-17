@@ -2,21 +2,15 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.supplychain.module.purchase.mapper.PurchaseOrderAbnormalMapper">
 
-    <!-- 列表筛选展示桶：0 待处理；1 处理中（含已升级）；2 已解决（含已关闭）。
-         必须与 StatusEnum.AbnormalStatus.bucketMembers 保持一致。 -->
+    <!-- 状态筛选统一收成分状态列表：后台按原始状态查询、两端 App 按展示桶查询，
+         桶成员只在 StatusEnum.AbnormalStatus.bucketMembers 定义，SQL 不再复制映射关系 -->
     <sql id="abnormalStatusFilter">
-        <choose>
-            <when test="abnormalStatus == null"></when>
-            <when test="abnormalStatus == 1">
-                AND poa.abnormal_status IN ('1', '4')
-            </when>
-            <when test="abnormalStatus == 2">
-                AND poa.abnormal_status IN ('2', '3')
-            </when>
-            <otherwise>
-                AND poa.abnormal_status = #{abnormalStatus}
-            </otherwise>
-        </choose>
+        <if test="statuses != null and statuses.size() > 0">
+            AND poa.abnormal_status IN
+            <foreach collection="statuses" item="statusCode" open="(" separator="," close=")">
+                #{statusCode}
+            </foreach>
+        </if>
     </sql>
 
     <!-- 列表只取页面展示与状态判断所需列；证据 JSON/管理员备注属详情字段，
@@ -30,15 +24,13 @@
         poa.last_escalation_time, poa.store_id
     </sql>
 
-    <!-- 管理员分页查询异常列表（防SQL注入） -->
+    <!-- 管理端与门店端共用的异常分页（单店版门店侧即本店全量，不再单列范围条件） -->
     <select id="pageWithKeyword" resultType="com.supplychain.module.purchase.entity.PurchaseOrderAbnormal">
         SELECT <include refid="abnormalListColumns"/>
         FROM purchase_order_abnormal poa
         <where>
             poa.deleted = 0
-            <if test="abnormalStatus != null">
-                AND poa.abnormal_status = #{abnormalStatus}
-            </if>
+            <include refid="abnormalStatusFilter"/>
             <if test="keyword != null and keyword != ''">
                 AND (
                     poa.abnormal_type LIKE CONCAT('%', #{keyword}, '%')
@@ -54,71 +46,54 @@
         ORDER BY poa.create_time DESC
     </select>
 
-    <!-- 供应商分页查询异常列表（防SQL注入） -->
-    <select id="pageBySupplierWithKeyword" resultType="com.supplychain.module.purchase.entity.PurchaseOrderAbnormal">
+    <!-- 供应商分页查询异常列表 -->
+    <select id="pageBySupplier" resultType="com.supplychain.module.purchase.entity.PurchaseOrderAbnormal">
         SELECT <include refid="abnormalListColumns"/>
         FROM purchase_order_abnormal poa
-        INNER JOIN purchase_order po ON poa.order_id = po.id
-        <where>
-            poa.deleted = 0
-            AND po.supplier_id = #{supplierId}
-            AND po.deleted = 0
-            <include refid="abnormalStatusFilter"/>
-            <if test="keyword != null and keyword != ''">
-                AND (
-                    poa.abnormal_type LIKE CONCAT('%', #{keyword}, '%')
-                    OR poa.description LIKE CONCAT('%', #{keyword}, '%')
-                    OR po.order_no LIKE CONCAT('%', #{keyword}, '%')
-                )
-            </if>
-        </where>
-        ORDER BY poa.create_time DESC
-    </select>
-
-    <!-- 门店分页查询异常列表（防SQL注入，用 EXISTS 避免一单多明细产生重复行） -->
-    <select id="pageByStore" resultType="com.supplychain.module.purchase.entity.PurchaseOrderAbnormal">
-        SELECT <include refid="abnormalListColumns"/>
-        FROM purchase_order_abnormal poa
-        INNER JOIN purchase_order po ON poa.order_id = po.id
-        <where>
-            poa.deleted = 0
-            AND po.deleted = 0
-            AND (poa.store_id = #{storeId} OR poa.store_id IS NULL)
-            AND EXISTS (
-                SELECT 1 FROM purchase_order_item poi
-                WHERE poi.order_id = po.id
-                  AND poi.store_id = #{storeId}
-                  AND poi.deleted = 0
-            )
-            <include refid="abnormalStatusFilter"/>
-        </where>
-        ORDER BY poa.create_time DESC
-    </select>
-
-    <!-- 统计供应商异常数量（防SQL注入）：只需状态用于分组，避免拉取正文与证据字段 -->
-    <select id="countBySupplierId" resultType="com.supplychain.module.purchase.entity.PurchaseOrderAbnormal">
-        SELECT poa.abnormal_status
-        FROM purchase_order_abnormal poa
-        INNER JOIN purchase_order po ON poa.order_id = po.id
+        INNER JOIN purchase_order po ON poa.order_id = po.id AND po.deleted = 0
         WHERE poa.deleted = 0
-          AND po.deleted = 0
           AND po.supplier_id = #{supplierId}
+          <include refid="abnormalStatusFilter"/>
+          <if test="keyword != null and keyword != ''">
+              AND (
+                  poa.abnormal_type LIKE CONCAT('%', #{keyword}, '%')
+                  OR poa.description LIKE CONCAT('%', #{keyword}, '%')
+                  OR po.order_no LIKE CONCAT('%', #{keyword}, '%')
+              )
+          </if>
+        ORDER BY poa.create_time DESC
     </select>
 
-    <!-- 统计门店异常数量（防SQL注入，与列表同口径）：只取状态列 -->
-    <select id="countByStoreId" resultType="com.supplychain.module.purchase.entity.PurchaseOrderAbnormal">
-        SELECT poa.abnormal_status
+    <!-- 按状态分组统计：supplierId 为空即管理端全量；用 EXISTS 而非 JOIN，
+         避免无供应商范围时把关联采购单已删除的异常一并滤掉 -->
+    <select id="countGroupByStatus" resultType="java.util.Map">
+        SELECT poa.abnormal_status AS abnormalStatus, COUNT(*) AS total
         FROM purchase_order_abnormal poa
-        INNER JOIN purchase_order po ON poa.order_id = po.id
         WHERE poa.deleted = 0
-          AND po.deleted = 0
-          AND (poa.store_id = #{storeId} OR poa.store_id IS NULL)
-          AND EXISTS (
-              SELECT 1 FROM purchase_order_item poi
-              WHERE poi.order_id = po.id
-                AND poi.store_id = #{storeId}
-                AND poi.deleted = 0
-          )
+        <if test="supplierId != null">
+            AND EXISTS (
+                SELECT 1 FROM purchase_order po
+                WHERE po.id = poa.order_id
+                  AND po.deleted = 0
+                  AND po.supplier_id = #{supplierId}
+            )
+        </if>
+        GROUP BY poa.abnormal_status
+    </select>
+
+    <select id="countCreatedSince" resultType="long">
+        SELECT COUNT(*)
+        FROM purchase_order_abnormal poa
+        WHERE poa.deleted = 0
+          AND poa.create_time &gt;= #{start}
+        <if test="supplierId != null">
+            AND EXISTS (
+                SELECT 1 FROM purchase_order po
+                WHERE po.id = poa.order_id
+                  AND po.deleted = 0
+                  AND po.supplier_id = #{supplierId}
+            )
+        </if>
     </select>
 
 </mapper>

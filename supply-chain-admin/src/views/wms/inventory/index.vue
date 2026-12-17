@@ -57,10 +57,10 @@
         <el-table-column label="可用数量" min-width="110" align="right">
           <template #default="{ row }">{{ formatQty(row.availableQty) }}</template>
         </el-table-column>
-        <el-table-column label="单位成本(元)" min-width="120" align="right">
+        <el-table-column v-if="canViewCost" label="单位成本(元)" min-width="120" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.unitCost) }}</template>
         </el-table-column>
-        <el-table-column label="库存金额(元)" min-width="120" align="right">
+        <el-table-column v-if="canViewCost" label="库存金额(元)" min-width="120" align="right">
           <template #default="{ row }">{{ formatMoney(row.amount) }}</template>
         </el-table-column>
         <el-table-column label="最近更新" min-width="150" align="center">
@@ -106,6 +106,7 @@ import FilterBar from '@/components/FilterBar.vue'
 import { formatDateTimeMinute } from '@/utils/date'
 import { formatMoney, formatQty, formatUnitPrice } from '@/utils/format'
 import { useDict } from '@/utils/dict'
+import { useCostView } from '@/utils/useCostView'
 
 interface WmsInventory {
   id?: number
@@ -135,6 +136,7 @@ interface InventoryQuery {
 }
 
 const { getDictLabel } = useDict()
+const { canViewCost } = useCostView()
 const router = useRouter()
 
 const loading = ref(false)

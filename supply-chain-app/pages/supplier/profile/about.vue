@@ -48,19 +48,6 @@
       </view>
     </view>
 
-    <!-- 联系我们 -->
-    <view class="card">
-      <text class="card-title">联系我们</text>
-      <view class="cell">
-        <text class="cell-label">联系电话</text>
-        <text class="cell-value">18252040633</text>
-      </view>
-      <view class="cell">
-        <text class="cell-label">服务邮箱</text>
-        <text class="cell-value">yuntongsoft@qq.com</text>
-      </view>
-    </view>
-
     <text class="footer">© 2026 供应链协同采购平台</text>
   </view>
 </template>
@@ -161,28 +148,6 @@ import ScIcon from '../../../components/ScIcon.vue'
   font-size: 23rpx;
   color: #98a2b3;
   line-height: 1.6;
-}
-
-/* 联系信息 */
-.cell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20rpx 0;
-}
-
-.cell + .cell {
-  border-top: 1rpx solid #f2f4f7;
-}
-
-.cell-label {
-  font-size: 26rpx;
-  color: #6b7280;
-}
-
-.cell-value {
-  font-size: 26rpx;
-  color: #1f2937;
 }
 
 .footer {

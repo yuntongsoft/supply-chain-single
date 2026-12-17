@@ -292,7 +292,7 @@ public class PurchaseOrderFromWonQuotesCreator {
                 }
             }
             
-            // 总部核定过采购价时优先使用，未定价才回退到供应商报价
+            // 后台核定过采购价时优先使用，未定价才回退到供应商报价
             BigDecimal effectivePrice = quoteItem.getPurchasePrice() != null
                     && quoteItem.getPurchasePrice().signum() > 0
                     ? quoteItem.getPurchasePrice()

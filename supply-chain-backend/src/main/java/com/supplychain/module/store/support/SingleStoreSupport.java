@@ -1,9 +1,7 @@
 package com.supplychain.module.store.support;
 
-import cn.dev33.satoken.stp.StpUtil;
 import com.supplychain.common.config.SingleStoreProperties;
 import com.supplychain.common.exception.BusinessException;
-import com.supplychain.module.store.entity.StoreAccount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -25,18 +23,9 @@ public class SingleStoreSupport {
     }
 
     /**
-     * 当前会话所属门店：单店版固定为配置门店，多店源码沿用会话里的门店
+     * 当前门店：账号统一是 sys_user 且不带门店归属，门店只能来自配置
      */
     public Long currentStoreId() {
-        if (properties.isEnabled()) {
-            return properties.getStoreId();
-        }
-        if (StpUtil.isLogin()) {
-            Object account = StpUtil.getTokenSession().get("account");
-            if (account instanceof StoreAccount storeAccount) {
-                return storeAccount.getStoreId();
-            }
-        }
         return properties.getStoreId();
     }
 

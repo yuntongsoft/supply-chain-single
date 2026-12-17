@@ -121,10 +121,7 @@
       </block>
 
       <!-- 无数据 -->
-      <view v-else class="empty-container">
-        <image class="empty-icon" src="/static/icon/empty.png" mode="aspectFit"></image>
-        <text class="empty-text">暂无报价信息</text>
-      </view>
+      <EmptyState v-else title="暂无报价信息" />
     </scroll-view>
 
     <!-- 底部操作栏（截止前 + 已报价/比价中可撤回） -->
@@ -142,6 +139,7 @@ import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getMyQuoteDetail, getSupplierInquiryDetail, withdrawSupplierQuote } from '../../../utils/supplier-api'
 import { getDictLabel, getDictValue, getUnitLabel, formatQty, formatUnitPrice } from '../../../utils/dict'
+import EmptyState from '../../../components/EmptyState.vue'
 
 const loading = ref(true)
 const quoteData = ref(null)
@@ -336,22 +334,17 @@ onLoad((options) => {
   height: 0;
 }
 
-.loading-container, .empty-container {
+.loading-container {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 120rpx 0;
 
-  .loading-text, .empty-text {
+  .loading-text {
     margin-top: 20rpx;
     font-size: 28rpx;
     color: #999;
-  }
-
-  .empty-icon {
-    width: 200rpx;
-    height: 200rpx;
   }
 }
 

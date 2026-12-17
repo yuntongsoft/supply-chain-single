@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * 出库单登记入参
- * 管理端与门店端共用；门店端的 storeId 由登录态覆盖，不接受前端传入
+ * 管理后台与门店小程序共用，门店恒为配置的唯一门店、发起渠道取会话来源，都不接受入参指定
  *
  * @author supply-chain
  * @since 2026-11-19
@@ -16,9 +16,6 @@ import java.util.List;
 @Data
 @Schema(description = "出库单登记入参")
 public class WmsOutboundSaveVO {
-
-    @Schema(description = "门店ID，管理端必填；门店端由登录态决定")
-    private Long storeId;
 
     @Schema(description = "出库类型：1-采购退货 3-其他出库 4-报损出库 5-领用出库")
     private String outboundType;

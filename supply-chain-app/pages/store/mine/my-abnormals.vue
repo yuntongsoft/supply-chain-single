@@ -95,7 +95,7 @@ import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getStoreAbnormalList, getStoreAbnormalStats } from '@/utils/store-api.js'
 import { getDictItems, getDictLabel } from '../../../utils/dict'
-import { getAbnormalTypeLabel } from '../../../utils/abnormal'
+import { abnormalBuckets, getAbnormalTypeLabel } from '../../../utils/abnormal'
 
 const loading = ref(false)
 const loadingMore = ref(false)
@@ -135,10 +135,6 @@ const formatTime = (time) => {
   return time.replace('T', ' ').substring(0, 16)
 }
 
-/**
- * 加载异常列表
- * @param {boolean} isLoadMore - 是否为加载更多
- */
 const loadData = async (isLoadMore = false) => {
   if (isLoadMore) {
     if (loadingMore.value || !hasMore.value) return
@@ -152,15 +148,13 @@ const loadData = async (isLoadMore = false) => {
   const requestPage = isLoadMore ? pageNum.value + 1 : 1
 
   try {
-    // 构建请求参数，过滤掉 null 值
     const params = {
       pageNum: requestPage,
       pageSize: pageSize.value
     }
 
-    // 只有当 currentStatus 不为 null 时才添加该参数
     if (currentStatus.value !== null) {
-      params.abnormalStatus = currentStatus.value
+      params.statusBucket = currentStatus.value
     }
 
     const res = await getStoreAbnormalList(params)
@@ -212,11 +206,7 @@ const loadStats = async () => {
   try {
     const res = await getStoreAbnormalStats()
     if (res.code === 200 && res.data) {
-      stats.value = {
-        pending: res.data.pending || 0,
-        processing: res.data.processing || 0,
-        resolved: res.data.resolved || 0
-      }
+      stats.value = abnormalBuckets(res.data)
     }
   } catch (error) {
     console.error('加载统计数据失败:', error)

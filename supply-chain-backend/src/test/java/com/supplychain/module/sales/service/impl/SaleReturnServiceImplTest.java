@@ -1,5 +1,6 @@
 package com.supplychain.module.sales.service.impl;
 
+import com.supplychain.common.config.SingleStoreProperties;
 import com.supplychain.common.exception.BusinessException;
 import com.supplychain.common.util.LoginUserUtil;
 import com.supplychain.module.sales.dto.SaleItemReturnedDTO;
@@ -14,6 +15,7 @@ import com.supplychain.module.sales.mapper.SaleReturnOrderMapper;
 import com.supplychain.module.sales.support.SaleConstants;
 import com.supplychain.module.sales.support.SalesSupport;
 import com.supplychain.module.sales.vo.SaleReturnSaveVO;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import com.supplychain.module.wms.support.StoreWarehouseSupport;
 import com.supplychain.module.wms.support.WmsStoreNameSupport;
 import org.junit.jupiter.api.Test;
@@ -72,7 +74,7 @@ class SaleReturnServiceImplTest {
 
     @Test
     void fullReturnShouldCloseRefundAndCostByRemainder() {
-        SaleReturnServiceImpl service = newService();
+        SaleReturnServiceImpl service = newService(STORE_ID);
         SaleOrder saleOrder = saleOrder();
         when(saleOrderMapper.selectByIdForUpdate(SALE_ORDER_ID)).thenReturn(saleOrder);
         when(saleOrderItemMapper.selectBatchIds(anyList())).thenReturn(List.of(originItem()));
@@ -85,7 +87,7 @@ class SaleReturnServiceImplTest {
 
         Long id;
         try (MockedStatic<LoginUserUtil> login = operatorSession()) {
-            id = service.create(returnVO("2"), null);
+            id = service.create(returnVO("2"));
         }
 
         assertEquals(RETURN_ORDER_ID, id);
@@ -109,13 +111,13 @@ class SaleReturnServiceImplTest {
 
     @Test
     void returnShouldRejectQuantityBeyondRemaining() {
-        SaleReturnServiceImpl service = newService();
+        SaleReturnServiceImpl service = newService(STORE_ID);
         when(saleOrderMapper.selectByIdForUpdate(SALE_ORDER_ID)).thenReturn(saleOrder());
         when(saleOrderItemMapper.selectBatchIds(anyList())).thenReturn(List.of(originItem()));
         when(saleReturnItemMapper.selectReturnedQty(anyList())).thenReturn(List.of(returned()));
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.create(returnVO("3"), null));
+                () -> service.create(returnVO("3")));
 
         assertEquals("RETURN_QUOTA_EXCEEDED", exception.getErrorCode());
         verifyNoInteractions(salesSupport);
@@ -123,20 +125,27 @@ class SaleReturnServiceImplTest {
     }
 
     @Test
-    void returnShouldRejectOtherStore() {
-        SaleReturnServiceImpl service = newService();
+    void returnShouldRejectSaleOrderOfAnotherStore() {
+        SaleReturnServiceImpl service = newService(STORE_ID + 1);
         when(saleOrderMapper.selectByIdForUpdate(SALE_ORDER_ID)).thenReturn(saleOrder());
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.create(returnVO("1"), 6L));
+                () -> service.create(returnVO("1")));
 
-        assertEquals("FORBIDDEN", exception.getErrorCode());
+        assertEquals("STORE_SCOPE_DENIED", exception.getErrorCode());
         verifyNoInteractions(salesSupport);
     }
 
-    private SaleReturnServiceImpl newService() {
+    /**
+     * 单店约束用真实配置而不是打桩：退货门店由原销售单带出，越店必须在写流水前拦下
+     */
+    private SaleReturnServiceImpl newService(Long configuredStoreId) {
+        SingleStoreProperties properties = new SingleStoreProperties();
+        properties.setEnabled(true);
+        properties.setStoreId(configuredStoreId);
         return new SaleReturnServiceImpl(saleReturnOrderMapper, saleReturnItemMapper, saleOrderMapper,
-                saleOrderItemMapper, storeWarehouseSupport, storeNameSupport, salesSupport);
+                saleOrderItemMapper, storeWarehouseSupport, storeNameSupport, salesSupport,
+                new SingleStoreSupport(properties));
     }
 
     private MockedStatic<LoginUserUtil> operatorSession() {

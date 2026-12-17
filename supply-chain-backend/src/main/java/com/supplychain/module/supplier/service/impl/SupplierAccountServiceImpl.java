@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.util.LoginIdUtil;
 import com.supplychain.common.exception.BusinessException;
 import com.supplychain.module.supplier.entity.SupplierAccount;
 import com.supplychain.module.supplier.mapper.SupplierAccountMapper;
@@ -107,7 +108,7 @@ public class SupplierAccountServiceImpl implements SupplierAccountService {
         supplierAccountMapper.updateById(account);
 
         if (StatusEnum.CommontStatus.DISABLED.getValue().equals(status)) {
-            StpUtil.logout(id, "supplier");
+            StpUtil.logout(LoginIdUtil.supplier(id));
         }
     }
 
@@ -124,7 +125,7 @@ public class SupplierAccountServiceImpl implements SupplierAccountService {
         account.setId(id);
         account.setPassword(PasswordUtil.encode(rawPassword));
         supplierAccountMapper.updateById(account);
-        StpUtil.logout(id, "supplier");
+        StpUtil.logout(LoginIdUtil.supplier(id));
         return rawPassword;
     }
 }

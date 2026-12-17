@@ -180,11 +180,6 @@ function goPickingDetail(id) {
   })
 }
 
-/**
- * 加载履约单列表
- * @param {boolean} isRefresh - 是否为刷新
- * @param {boolean} isLoadMore - 是否为加载更多
- */
 async function loadOrders(isRefresh = false, isLoadMore = false) {
   if (isLoadMore) {
     if (loadingMore.value || !hasMore.value) return

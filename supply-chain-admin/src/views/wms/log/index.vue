@@ -59,10 +59,10 @@
         <el-table-column label="变动后" min-width="90" align="right">
           <template #default="{ row }">{{ formatQty(row.afterQty) }}</template>
         </el-table-column>
-        <el-table-column label="成本单价(元)" min-width="110" align="right">
+        <el-table-column v-if="canViewCost" label="成本单价(元)" min-width="110" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.unitCost) }}</template>
         </el-table-column>
-        <el-table-column label="成本金额(元)" min-width="110" align="right">
+        <el-table-column v-if="canViewCost" label="成本金额(元)" min-width="110" align="right">
           <template #default="{ row }">
             <span :class="Number(row.costAmount) < 0 ? 'qty-out' : 'qty-in'">{{ formatMoney(row.costAmount) }}</span>
           </template>
@@ -109,6 +109,7 @@ import { formatDateTimeMinute } from '@/utils/date'
 import { formatQty, formatMoney, formatUnitPrice } from '@/utils/format'
 import { useDict } from '@/utils/dict'
 import { WMS_CHANGE_TYPE_TAGS, getStatusTagType } from '@/utils/status'
+import { useCostView } from '@/utils/useCostView'
 
 interface WmsInventoryLog {
   id?: number
@@ -139,6 +140,7 @@ interface LogQuery {
 }
 
 const { getDictLabel, getDictItems, getBuiltinDictItems } = useDict()
+const { canViewCost } = useCostView()
 const route = useRoute()
 
 const loading = ref(false)

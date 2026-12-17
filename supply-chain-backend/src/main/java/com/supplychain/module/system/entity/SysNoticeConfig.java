@@ -31,13 +31,13 @@ public class SysNoticeConfig extends BaseEntity {
     /** 通知类型：business 业务通知、warning 预警提醒、system 系统消息 */
     private String noticeType;
 
-    /** 短信渠道开关：0 关闭、1 开启 */
+    /** 短信渠道开关：0 开启、1 关闭（未接短信网关） */
     private String smsEnabled;
 
-    /** 站内信渠道开关：0 关闭、1 开启 */
+    /** 站内信渠道开关：0 开启、1 关闭 */
     private String sysEnabled;
 
-    /** 邮件渠道开关：0 关闭、1 开启 */
+    /** 邮件渠道开关：0 开启、1 关闭（未接邮件网关） */
     private String emailEnabled;
 
     /** 触发规则说明，描述在哪个业务节点发出该通知 */

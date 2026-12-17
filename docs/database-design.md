@@ -107,7 +107,7 @@ erDiagram
     }
 ```
 
-管理端用户挂单一 `role_id`，角色与菜单通过 `sys_role_menu` 多对多关联；菜单按 `menu_code` 定位，新增页面必须在迁移脚本里插入菜单记录。门店与供应商各自独立账号表，登录后 Token 记录来源，路由前缀决定可访问的接口。
+管理端用户挂单一 `role_id`，角色与菜单通过 `sys_role_menu` 多对多关联；菜单按 `menu_code` 定位，新增页面必须在迁移脚本里插入菜单记录，按钮动作码还要连同所在页面的读码一起授给同一角色（Sa-Token 同时校验类级与方法级注解，只给动作码会让该角色一进页面就 403）。登录态只有两套：`sys_user` 同时服务管理后台与员工端小程序，`supplier_account` 只服务供应商端；`store_account` 是保留结构，业务代码不读。能做什么只看权限码，客户端类型不参与授权，两类 Token 也不能互调。
 
 ## 商品与供应商
 
@@ -148,6 +148,8 @@ erDiagram
 ```
 
 `product_supplier_binding` 的唯一键是 `(product_id, supplier_id)`（未删除记录），同一商品可绑定多个供应商。供应商报价必须绑定本次询价涉及的商品，提交时按明细校验。
+
+三个带「价」的列口径不同，别按列名猜成本归属：`product.reference_price` 列注释写的是「参考进价」，实际用途是管理端「参考价(元)」与销售开单的默认售价来源；`product_supplier_binding.supply_price` 是供应商供货价，属于采购主数据（在供应商绑定页录入、直接采购建单时预填单价）；只有 `wms_inventory.unit_cost`（批次移动加权）与单据上的成本快照、`purchase_request_item.reference_price` 这类进价列才是 `wmsCost:view` 的抹除范围。前两者不在抹除范围内，改列名或改口径前先确认读取方。
 
 ## 要货 → 汇总 → 询价 → 采购 → 收货
 
@@ -781,7 +783,7 @@ erDiagram
     SYS_NOTIFICATION {
         bigint id PK
         bigint receiver_id "多态接收人"
-        tinyint receiver_type "0 门店 / 1 供应商 / 2 管理员"
+        tinyint receiver_type "0 门店员工 / 1 供应商"
         varchar is_read
     }
     SYS_NOTICE_CONFIG {
@@ -807,7 +809,7 @@ erDiagram
 | `sys_config` | 系统参数，`config_key` 唯一 |
 | `sys_dict_category` / `sys_dict_item` | 字典分类与字典项，`category_code` 唯一 |
 | `sys_log` | 操作日志，记录模块、业务 ID、操作人、结果 |
-| `sys_notification` | 站内通知，按接收人类型区分管理端、门店、供应商 |
+| `sys_notification` | 站内通知，按接收人类型区分门店员工与供应商账号 |
 | `sys_notice_config` | 通知渠道与触发规则配置 |
 | `file_upload_info` | 上传文件元数据，预览/下载地址由 `FILE_ACCESS_SECRET` 签名 |
 | `file_storage_config` | 文件存储配置（本地磁盘或对象存储），`name` 唯一 |
@@ -819,8 +821,8 @@ erDiagram
 
 - 操作人快照：`operator_id` / `operator_name` 出现在 WMS 四类单据、库存流水、`sys_log` 与 `purchase_order` 等表，`operator_name` 冗余存储，不联表 `sys_user`；采购单上这两列只由直接采购写入，询价定标生成的单留空。
 - 审核与作废快照：多数业务单据带 `audit_id` / `audit_name`（审核通过人），销售单与销售退货单另有 `void_id`（作废人）；采购单的 `audit_id` / `audit_remark` 同样只在直接采购链路上写，都是留痕快照，不建外键。
-- 多态引用：`wms_inventory_log.source_id` 由 `source_type` 决定指向哪类单据；`ledger_entry.source_type` + `source_id` 同理指回产生这笔分录的那一行（`purchase_order_item` / `receiving_item` / `wms_outbound_item` / `purchase_order_abnormal` / `finance_bill_item`），`party_id` 由 `party_type` 决定指向供应商还是将来的客户；`sys_log.business_id` 由 `module` 决定；`sys_notification.receiver_id` 由 `receiver_type` 区分门店 / 供应商 / 管理员；`file_upload_info.object_id` 由 `object_type` 区分业务对象。这些列没有统一目标表。
-- 冗余门店：WMS 单据、`wms_inventory`、`wms_inventory_log` 同时存 `store_id` 与 `warehouse_id`，用于门店端免联表查询，二者指向同一门店，由代码保证一致。
+- 多态引用：`wms_inventory_log.source_id` 由 `source_type` 决定指向哪类单据；`ledger_entry.source_type` + `source_id` 同理指回产生这笔分录的那一行（`purchase_order_item` / `receiving_item` / `wms_outbound_item` / `purchase_order_abnormal` / `finance_bill_item`），`party_id` 由 `party_type` 决定指向哪类往来单位，当前只有供应商；`sys_log.business_id` 由 `module` 决定；`sys_notification.receiver_id` 由 `receiver_type` 区分员工 `sys_user` 与供应商 `supplier_account`；`file_upload_info.object_id` 由 `object_type` 区分业务对象。这些列没有统一目标表。
+- 冗余门店：WMS 单据、`wms_inventory`、`wms_inventory_log` 同时存 `store_id` 与 `warehouse_id`，用于列表读取免联表，二者指向同一门店，由代码保证一致。
 - `inquiry_order_item.aggregate_item_ids`：逗号分隔的汇总明细 ID 集合，用于回溯本次询价合并了哪些门店需求，不是单值外键。
 
 ## 初始化与后续迁移
@@ -830,4 +832,5 @@ erDiagram
 - 直接采购复用采购单与需求汇总明细：采购单带制单人与审核人列，采购明细带 `agg_item_id`，需求汇总明细带 `purchased_quantity`；状态字典含 `9`/`10`/`11`，配「审核」「作废」两个按钮权限。
 - 往来台账是 `ledger_entry`、`finance_bill`、`finance_bill_item` 三张表，供应商档案带账期天数；分录幂等由 `uk_ledger_idempotency` 保证。
 - 补货建议是 `replenishment_policy` 与 `replenishment_suggestion`，只由测算与采纳/忽略动作写入，不参与库存变动；建议行按（基准日, 门店, 商品）唯一，`status` 0-数据不足 1-待处理 2-已采纳 3-已忽略，`request_id` 指向采纳后生成的要货单。
+- 员工端四个动作码（新建要货、撤回要货、确认收货、提报异常）作为按钮种在对应页面菜单下，与「库存成本」「毛利分析」两个整页门禁菜单一起授给超级管理员；角色授权按「按钮 ⇒ 所在页读码」幂等回填，落库自检统计孤儿按钮行数。
 - 菜单与种子数据按 `menu_code`、业务编码定位，不写死主键。

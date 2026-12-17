@@ -35,7 +35,7 @@ public class WmsTransferOrder extends BaseEntity {
     private String transferType;
 
     /**
-     * 来源：manual-总部代登记 store_submit-门店发起
+     * 来源：manual-后台代登记 store_submit-门店发起
      */
     @TableField("source_type")
     private String sourceType;

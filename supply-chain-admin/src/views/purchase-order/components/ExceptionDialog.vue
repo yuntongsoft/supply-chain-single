@@ -14,8 +14,8 @@
           <el-descriptions-item label="当前状态">
             <el-tag :type="getStatusTag(order.status)" size="small">{{ getDictLabel('purchase_order_status', order.status)}}</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="订单金额" :span="2">
-            ¥{{ order.totalAmount?.toLocaleString(undefined, { minimumFractionDigits: 2 }) || '0.00' }}
+          <el-descriptions-item v-if="canViewCost" label="订单金额" :span="2">
+            {{ formatMoney(order.totalAmount) }}
           </el-descriptions-item>
         </el-descriptions>
       </div>
@@ -83,9 +83,12 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { abnormalApi } from '@/api'
 import { useDict } from '@/utils/dict'
+import { formatMoney } from '@/utils/format'
 import { PURCHASE_ORDER_STATUS_TAGS, getStatusTagType } from '@/utils/status'
+import { useCostView } from '@/utils/useCostView'
 
 const { getDictLabel, getBuiltinDictItems } = useDict()
+const { canViewCost } = useCostView()
 
 // 异常类型为后端封闭枚举，旧字典缺项时仍提供完整合法选项。
 const abnormalOptions = computed(() => getBuiltinDictItems('abnormal_type').map(item => ({

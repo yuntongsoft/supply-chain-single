@@ -61,7 +61,9 @@ import { ref, computed } from 'vue'
 import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import CustomTabBar from '../../../components/CustomTabBar.vue'
 import ScIcon from '../../../components/ScIcon.vue'
-import { getSupplierInfo, getUnreadCount, supplierLogout } from '../../../utils/supplier-api'
+import { getSupplierInfo, getUnreadCount } from '../../../utils/supplier-api'
+import authApi from '../../../utils/auth.js'
+import { clearSession } from '../../../utils/session.js'
 import { applyStatusBar, getHeaderActionsStyle, getHeaderRowStyle, getStatusPadStyle } from '../../../utils/nav.js'
 
 // 头部顶端实际渲染色（插图 + head-tint 叠加后的结果），
@@ -167,11 +169,11 @@ function handleLogout() {
     success: async (res) => {
       if (res.confirm) {
         try {
-          await supplierLogout()
+          await authApi.supplierLogout()
         } catch (e) {
           console.error('退出登录失败', e)
         } finally {
-          uni.clearStorageSync()
+          clearSession()
           uni.reLaunch({ url: '/pages/login/index' })
         }
       }

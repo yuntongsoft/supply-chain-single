@@ -1,8 +1,6 @@
 package com.supplychain.module.system.service.impl;
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.supplychain.common.constant.Constants;
@@ -19,7 +17,6 @@ import com.supplychain.module.system.entity.SysUser;
 import com.supplychain.module.supplier.entity.SupplierAccount;
 import com.supplychain.module.supplier.mapper.SupplierAccountMapper;
 import com.supplychain.module.supplier.mapper.SupplierMapper;
-import com.supplychain.module.system.entity.SysRole;
 import com.supplychain.module.system.mapper.SysUserMapper;
 import com.supplychain.module.system.mapper.SysNotificationMapper;
 import com.supplychain.module.system.entity.SysNoticeConfig;
@@ -30,10 +27,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -59,41 +56,37 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     private final SupplierMapper supplierMapper;
 
     /**
-     * 分页查询消息，可按接收者、通知类型、已读状态过滤，关键字匹配标题或正文
+     * 分页查询消息，接收者两个条件为空即管理端全量查看，关键字匹配标题或正文
      *
      * @param param 分页参数
-     * @param receiverType 接收者类型：0 门店、1 供应商、2 管理员
+     * @param receiverType 接收者类型：0 门店员工、1 供应商账号
      * @param receiverId 接收者账号ID
      * @param notifyType 通知类型：business、warning、system
-     * @param unreadOnly 为 true 时只查未读
+     * @param isRead 已读标记：0 未读、1 已读，为空表示不限
      * @param keyword 关键字，模糊匹配标题与正文
-     * @param isRead 已读标记：0 未读、1 已读
      * @return 消息分页结果，按创建时间倒序
      */
     @Override
-    public PageResult<SysNotification> page(PageParam param, String receiverType, Long receiverId, String notifyType, 
-                                            Boolean unreadOnly, String keyword, String isRead) {
+    public PageResult<SysNotification> page(PageParam param, String receiverType, Long receiverId,
+                                           String notifyType, String isRead, String keyword) {
         Page<SysNotification> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<SysNotification> wrapper = new LambdaQueryWrapper<SysNotification>()
                 .eq(receiverType != null, SysNotification::getReceiverType, receiverType)
                 .eq(receiverId != null, SysNotification::getReceiverId, receiverId)
                 .eq(notifyType != null && !notifyType.isEmpty(), SysNotification::getNotifyType, notifyType)
                 .eq(isRead != null && !isRead.isEmpty(), SysNotification::getIsRead, isRead)
-                .and(keyword != null && !keyword.isEmpty(), w -> 
+                .and(keyword != null && !keyword.isEmpty(), w ->
                     w.like(SysNotification::getTitle, keyword).or().like(SysNotification::getContent, keyword));
-        if (Boolean.TRUE.equals(unreadOnly)) {
-            wrapper.eq(SysNotification::getIsRead, Constants.UNREAD);
-        }
         wrapper.orderByDesc(SysNotification::getCreateTime);
         Page<SysNotification> result = sysNotificationMapper.selectPage(page, wrapper);
         return PageResult.of(result.getRecords(), result.getTotal(), param.getPageNum(), param.getPageSize());
     }
 
     /**
-     * 统计接收者的未读消息数，谓词与 {@link #page} 的 unreadOnly 分支一致，
-     * 保证小程序端角标数字等于消息列表里的未读条数
+     * 统计收件人的未读消息数，谓词与 {@link #page} 按 isRead=0 查询完全一致，
+     * 保证角标数字等于消息列表里的未读条数
      *
-     * @param receiverType 接收者类型：0 门店、1 供应商、2 管理员
+     * @param receiverType 接收者类型：0 门店员工、1 供应商账号
      * @param receiverId 接收者账号ID
      * @return 未读条数
      */
@@ -106,132 +99,119 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     }
 
     /**
-     * 批量写入消息，统一置为未读，推送渠道未指定时默认站内信
-     *
-     * @param notifications 待发送的消息列表
-     */
-    @Override
-    public void sendBatch(List<SysNotification> notifications) {
-        for (SysNotification notification : notifications) {
-            notification.setIsRead(Constants.UNREAD);
-            if (notification.getPushChannel() == null) {
-                notification.setPushChannel(PushChannelEnum.INTERNAL.getCode());
-            }
-            sysNotificationMapper.insert(notification);
-        }
-        log.info("批量发送消息, 共{}条", notifications.size());
-    }
-
-    /**
-     * 把单条消息标记为已读并记录阅读时间，消息不存在或不属于该接收者时静默返回
+     * 单条置为已读：一条 UPDATE 带齐接收者与未读条件，别人的消息自然影响 0 行，
+     * 不用先查再改，重复点击也不会刷新阅读时间
      *
      * @param id 消息ID
-     * @param receiverId 接收者账号ID，为空时不限制接收者（管理端）
-     */
-    @Override
-    public void markRead(Long id, Long receiverId) {
-        SysNotification notification = sysNotificationMapper.selectById(id);
-        if (notification == null) {
-            return;
-        }
-        if (receiverId != null && !receiverId.equals(notification.getReceiverId())) {
-            return;
-        }
-        SysNotification update = new SysNotification();
-        update.setId(id);
-        update.setIsRead(Constants.READ);
-        update.setReadTime(LocalDateTime.now());
-        sysNotificationMapper.updateById(update);
-    }
-
-    /**
-     * 把指定接收者的全部未读消息一条 UPDATE 批量标记为已读
-     *
+     * @param receiverType 接收者类型
      * @param receiverId 接收者账号ID
-     * @param receiverType 接收者类型：0 门店、1 供应商、2 管理员，为空时不限制
      */
     @Override
-    public void markAllRead(Long receiverId, String receiverType) {
-        if (receiverId == null) {
-            return;
-        }
-        LambdaUpdateWrapper<SysNotification> wrapper = new LambdaUpdateWrapper<SysNotification>()
+    public void markRead(Long id, String receiverType, Long receiverId) {
+        sysNotificationMapper.update(null, new LambdaUpdateWrapper<SysNotification>()
                 .set(SysNotification::getIsRead, Constants.READ)
                 .set(SysNotification::getReadTime, LocalDateTime.now())
-                .eq(SysNotification::getIsRead, Constants.UNREAD)
+                .eq(SysNotification::getId, id)
+                .eq(SysNotification::getReceiverType, receiverType)
                 .eq(SysNotification::getReceiverId, receiverId)
-                .eq(receiverType != null, SysNotification::getReceiverType, receiverType);
-        int count = sysNotificationMapper.update(null, wrapper);
-        log.info("全部标记已读, receiverId: {}, count: {}", receiverId, count);
+                .eq(SysNotification::getIsRead, Constants.UNREAD));
     }
 
     /**
-     * 按筛选条件一条 UPDATE 批量置为已读，适用于管理后台的“全部已读”
+     * 收件人在筛选条件下的未读消息一条 UPDATE 批量置为已读
      *
-     * @param receiverType 接收者类型：0 门店、1 供应商、2 管理员，为空时默认只处理管理员消息
+     * @param receiverType 接收者类型
+     * @param receiverId 接收者账号ID，为空时不处理
      * @param notifyType 通知类型，为空时不限制
      * @param keyword 关键字，模糊匹配标题与正文，为空时不限制
      * @return 本次标记为已读的消息条数
      */
     @Override
-    public int markAllReadByFilter(String receiverType, String notifyType, String keyword) {
-        // 管理端只读自己的消息，未显式筛选时不能连带清掉门店/供应商的未读状态
-        String scopedReceiverType = receiverType != null
-                ? receiverType : ReceiverTypeEnum.ADMIN.getCode();
+    public int markAllRead(String receiverType, Long receiverId, String notifyType, String keyword) {
+        if (receiverId == null) {
+            return 0;
+        }
         LambdaUpdateWrapper<SysNotification> wrapper = new LambdaUpdateWrapper<SysNotification>()
                 .set(SysNotification::getIsRead, Constants.READ)
                 .set(SysNotification::getReadTime, LocalDateTime.now())
                 .eq(SysNotification::getIsRead, Constants.UNREAD)
-                .eq(SysNotification::getReceiverType, scopedReceiverType)
+                .eq(SysNotification::getReceiverType, receiverType)
+                .eq(SysNotification::getReceiverId, receiverId)
                 .eq(notifyType != null && !notifyType.isEmpty(), SysNotification::getNotifyType, notifyType)
                 .and(keyword != null && !keyword.isEmpty(), w ->
                         w.like(SysNotification::getTitle, keyword).or().like(SysNotification::getContent, keyword));
         int count = sysNotificationMapper.update(null, wrapper);
-        log.info("按筛选条件全部标记已读, receiverType: {}, notifyType: {}, keyword: {}, count: {}",
-                scopedReceiverType, notifyType, keyword, count);
+        log.info("全部标记已读, receiverType: {}, receiverId: {}, count: {}", receiverType, receiverId, count);
         return count;
     }
 
-    // 业务通知便捷方法
+    /**
+     * 读取通知偏好：列值为空按开启处理，与 {@link #doSend} 的放行条件是同一条规则
+     */
+    @Override
+    public String notificationEnabled(String receiverType, Long receiverId) {
+        return normalizeEnabled(rawNotificationEnabled(receiverType, receiverId));
+    }
 
     /**
-     * 门店提交要货申请后，通知平台管理员审核
+     * 写回通知偏好，空值归一为开启，避免同一含义在库里留下 null 与 '0' 两种写法
+     */
+    @Override
+    public void updateNotificationEnabled(String receiverType, Long receiverId, String enabled) {
+        String value = normalizeEnabled(enabled);
+        if (ReceiverTypeEnum.STORE.getCode().equals(receiverType)) {
+            SysUser update = new SysUser();
+            update.setId(receiverId);
+            update.setNotificationEnabled(value);
+            sysUserMapper.updateById(update);
+        } else if (ReceiverTypeEnum.SUPPLIER.getCode().equals(receiverType)) {
+            SupplierAccount update = new SupplierAccount();
+            update.setId(receiverId);
+            update.setNotificationEnabled(value);
+            supplierAccountMapper.updateById(update);
+        } else {
+            throw new BusinessException("RECEIVER_TYPE_INVALID", "接收者类型不合法");
+        }
+        log.info("通知偏好更新: receiverType={}, receiverId={}, enabled={}", receiverType, receiverId, value);
+    }
+
+    // 业务通知便捷方法：门店端接收者就是全部启用员工，不再区分「门店」与「管理员」
+
+    /**
+     * 门店提交要货申请后，通知员工审核
      *
-     * @param storeId 门店ID
      * @param storeName 门店名称
      * @param requestNo 要货单号
      * @param itemCount 商品项数
      */
     @Override
-    public void notifyRequestSubmitted(Long storeId, String storeName, String requestNo, int itemCount) {
-        sendToAdmin( NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_REQUEST",
+    public void notifyRequestSubmitted(String storeName, String requestNo, int itemCount) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_REQUEST",
                 "新要货申请",
                 String.format("%s 提交了要货申请【%s】，共%d项商品，请及时审核", storeName, requestNo, itemCount));
     }
 
     /**
-     * 要货申请审核通过后，通知提交申请的门店
+     * 要货申请审核通过后，通知提交申请的门店员工
      *
-     * @param storeId 门店ID
      * @param requestNo 要货单号
      */
     @Override
-    public void notifyRequestApproved(Long storeId, String requestNo) {
-        sendToStore(storeId,  NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_REQUEST",
+    public void notifyRequestApproved(String requestNo) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_REQUEST",
                 "要货申请通过",
                 String.format("您的要货申请【%s】已审核通过，将进入采购流程", requestNo));
     }
 
     /**
-     * 要货申请被驳回后，通知提交申请的门店并附上驳回原因
+     * 要货申请被驳回后，通知提交申请的门店员工并附上驳回原因
      *
-     * @param storeId 门店ID
      * @param requestNo 要货单号
      * @param rejectReason 驳回原因
      */
     @Override
-    public void notifyRequestRejected(Long storeId, String requestNo, String rejectReason) {
-        sendToStore(storeId,  NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_REQUEST",
+    public void notifyRequestRejected(String requestNo, String rejectReason) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_REQUEST",
                 "要货申请驳回",
                 String.format("您的要货申请【%s】已被驳回，原因：%s", requestNo, rejectReason));
     }
@@ -244,20 +224,20 @@ public class SysNotificationServiceImpl implements SysNotificationService {
      */
     @Override
     public void notifyInquiryInvite(Long supplierId, String inquiryNo) {
-        sendToSupplier(supplierId,  NotifyTypeEnum.BUSINESS.getCode(), "INQUIRY",
+        sendToSupplier(supplierId, NotifyTypeEnum.BUSINESS.getCode(), "INQUIRY",
                 "新询价邀请",
                 String.format("您有一笔新的询价【%s】，请及时报价", inquiryNo));
     }
 
     /**
-     * 供应商提交报价后，通知平台管理员进行比价
+     * 供应商提交报价后，通知员工进行比价
      *
      * @param supplierName 供应商名称
      * @param inquiryNo 询价单号
      */
     @Override
     public void notifyQuoteSubmit(String supplierName, String inquiryNo) {
-        sendToAdmin( NotifyTypeEnum.BUSINESS.getCode(), "INQUIRY",
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "INQUIRY",
                 "供应商已报价",
                 String.format("%s 已完成询价【%s】的报价", supplierName, inquiryNo));
     }
@@ -270,7 +250,7 @@ public class SysNotificationServiceImpl implements SysNotificationService {
      */
     @Override
     public void notifyBidWon(Long supplierId, String inquiryNo) {
-        sendToSupplier(supplierId,  NotifyTypeEnum.BUSINESS.getCode(),"INQUIRY",
+        sendToSupplier(supplierId, NotifyTypeEnum.BUSINESS.getCode(), "INQUIRY",
                 "中标通知",
                 String.format("恭喜！您在询价【%s】中中标，请查看采购单", inquiryNo));
     }
@@ -283,7 +263,7 @@ public class SysNotificationServiceImpl implements SysNotificationService {
      */
     @Override
     public void notifyBidLost(Long supplierId, String inquiryNo) {
-        sendToSupplier(supplierId,  NotifyTypeEnum.BUSINESS.getCode(), "INQUIRY",
+        sendToSupplier(supplierId, NotifyTypeEnum.BUSINESS.getCode(), "INQUIRY",
                 "未中标通知",
                 String.format("很遗憾，您在询价【%s】中未中标", inquiryNo));
     }
@@ -296,21 +276,20 @@ public class SysNotificationServiceImpl implements SysNotificationService {
      */
     @Override
     public void notifyPoCreated(Long supplierId, String orderNo) {
-        sendToSupplier(supplierId,  NotifyTypeEnum.BUSINESS.getCode(),"PURCHASE_ORDER",
+        sendToSupplier(supplierId, NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
                 "新采购单",
                 String.format("您有一笔新的采购单【%s】，请及时配货", orderNo));
     }
 
     /**
-     * 供应商发货后，通知门店注意收货
+     * 供应商发货后，通知门店员工注意收货
      *
-     * @param storeId 门店ID
      * @param orderNo 采购单号
      * @param supplierName 供应商名称
      */
     @Override
-    public void notifyShipped(Long storeId, String orderNo, String supplierName) {
-        sendToStore(storeId,  NotifyTypeEnum.BUSINESS.getCode(),"PURCHASE_ORDER",
+    public void notifyShipped(String orderNo, String supplierName) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
                 "发货通知",
                 String.format("供应商%s已发货，采购单【%s】，请注意收货", supplierName, orderNo));
     }
@@ -324,71 +303,67 @@ public class SysNotificationServiceImpl implements SysNotificationService {
      */
     @Override
     public void notifyReceived(Long supplierId, String orderNo, String storeName) {
-        sendToSupplier(supplierId,  NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
+        sendToSupplier(supplierId, NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
                 "收货确认",
                 String.format("门店%s已确认收货，采购单【%s】", storeName, orderNo));
     }
 
     /**
-     * 采购单出现履约异常时，同时通知供应商与平台管理员
+     * 门店提报的履约异常，同时通知供应商与员工
      *
      * @param supplierId 供应商ID
      * @param orderNo 采购单号
      */
     @Override
     public void notifyAbnormal(Long supplierId, String orderNo) {
-        // 通知供应商
-        sendToSupplier(supplierId,  NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
-                "履约异常",
-                String.format("采购单【%s】出现履约异常，请及时处理", orderNo));
-        
-        // 通知管理员
-        sendToAdmin( NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
-                "履约异常",
-                String.format("采购单【%s】出现履约异常，请及时处理", orderNo));
-    }
-    
-    /**
-     * 通知门店和供应商（管理员标记异常时使用）
-     */
-    public void notifyAbnormalToStoreAndSupplier(Long storeId, Long supplierId, String orderNo) {
-        // 通知门店
-        sendToStore(storeId,  NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
-                "订单异常通知",
-                String.format("采购单【%s】被管理员标记为异常，请关注", orderNo));
-        
-        // 通知供应商
-        sendToSupplier(supplierId,  NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
-                "履约异常",
-                String.format("采购单【%s】被管理员标记为异常，请及时处理", orderNo));
-        
-        // 通知管理员
-        sendToAdmin( NotifyTypeEnum.BUSINESS.getCode(),"PURCHASE_ORDER",
-                "履约异常",
-                String.format("采购单【%s】被管理员标记为异常", orderNo));
+        notifyAbnormal(supplierId, orderNo, "出现履约异常");
     }
 
     /**
-     * 供应商响应异常后，通知门店关注处理进度并提醒管理员跟进
+     * 管理员标记的履约异常，同时通知供应商与员工，文案点明提报方
+     *
+     * @param supplierId 供应商ID
+     * @param orderNo 采购单号
      */
     @Override
-    public void notifyAbnormalResponded(Long storeId, String orderNo) {
-        if (storeId != null) {
-            sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
-                    "异常已响应",
-                    String.format("采购单【%s】的履约异常已由供应商响应，请关注处理进度", orderNo));
-        }
-        sendToAdmin(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
-                "异常已响应",
-                String.format("采购单【%s】的履约异常已由供应商响应，请及时处理", orderNo));
+    public void notifyAbnormalMarkedByAdmin(Long supplierId, String orderNo) {
+        notifyAbnormal(supplierId, orderNo, "被管理员标记为履约异常");
     }
 
     /**
-     * 异常超时自动升级后，提醒管理员尽快介入
+     * 履约异常通知两侧：同一句话分别发给供应商与员工，只有收件人不同
+     *
+     * @param supplierId 供应商ID
+     * @param orderNo 采购单号
+     * @param reason 异常描述
+     */
+    private void notifyAbnormal(Long supplierId, String orderNo, String reason) {
+        String content = String.format("采购单【%s】%s，请及时处理", orderNo, reason);
+        sendToSupplier(supplierId, NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER", "履约异常", content);
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER", "履约异常", content);
+    }
+
+    /**
+     * 供应商响应异常后，通知员工关注处理进度
+     *
+     * @param orderNo 采购单号
+     */
+    @Override
+    public void notifyAbnormalResponded(String orderNo) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
+                "异常已响应",
+                String.format("采购单【%s】的履约异常已由供应商响应，请关注处理进度", orderNo));
+    }
+
+    /**
+     * 异常超时自动升级后，提醒员工尽快介入
+     *
+     * @param orderNo 采购单号
+     * @param escalationCount 第几次升级
      */
     @Override
     public void notifyAbnormalEscalated(String orderNo, int escalationCount) {
-        sendToAdmin(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
                 "异常升级提醒",
                 String.format("采购单【%s】的履约异常超过 48 小时未处理，已自动升级（第 %d 次）", orderNo, escalationCount));
     }
@@ -396,30 +371,26 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     /**
      * 采购单因异常终止后，提醒门店按原需求重新发起要货申请
      *
-     * @param storeId 门店ID
      * @param orderNo 原采购单号
      * @param reason 终止原因
      */
     @Override
-    public void notifyStoreReorderRequest(Long storeId, String orderNo, String reason) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
+    public void notifyStoreReorderRequest(String orderNo, String reason) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "PURCHASE_ORDER",
                 "重新发起要货申请",
                 String.format("采购单【%s】因异常已终止（原因：%s），请前往【我的】->【新建要货单】重新提交采购需求，可调整数量/规格/供应商", orderNo, reason));
-        
-        log.info("[通知] 已通知门店 {} 重新发起要货申请，原采购单: {}", storeId, orderNo);
     }
 
     /**
-     * 门店发起出库申请后，通知平台管理员审核
+     * 门店发起出库申请后，通知员工审核
      *
-     * @param storeId 门店ID
      * @param storeName 门店名称
      * @param outboundNo 出库单号
      * @param itemCount 出库商品项数
      */
     @Override
-    public void notifyOutboundSubmitted(Long storeId, String storeName, String outboundNo, int itemCount) {
-        sendToAdmin(NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
+    public void notifyOutboundSubmitted(String storeName, String outboundNo, int itemCount) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
                 "新出库申请",
                 String.format("%s 提交了出库申请【%s】，共%d项商品，请及时审核", storeName, outboundNo, itemCount));
     }
@@ -427,12 +398,11 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     /**
      * 出库申请审核通过、库存已扣减后通知门店
      *
-     * @param storeId 门店ID
      * @param outboundNo 出库单号
      */
     @Override
-    public void notifyOutboundApproved(Long storeId, String outboundNo) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
+    public void notifyOutboundApproved(String outboundNo) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
                 "出库申请通过",
                 String.format("您的出库申请【%s】已审核通过，库存已扣减", outboundNo));
     }
@@ -440,86 +410,105 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     /**
      * 出库申请被驳回后通知门店并附上原因
      *
-     * @param storeId 门店ID
      * @param outboundNo 出库单号
      * @param reason 驳回原因
      */
     @Override
-    public void notifyOutboundRejected(Long storeId, String outboundNo, String reason) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
+    public void notifyOutboundRejected(String outboundNo, String reason) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
                 "出库申请驳回",
                 String.format("您的出库申请【%s】已被驳回，原因：%s", outboundNo, reason));
     }
 
     /**
-     * 出库申请作废后通知门店，作废不产生库存变动
+     * 出库申请作废后通知门店，作废不一定产生库存变动
      *
-     * @param storeId 门店ID
      * @param outboundNo 出库单号
+     * @param reversed 是否已按明细冲销库存
      */
     @Override
-    public void notifyOutboundCancelled(Long storeId, String outboundNo) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
+    public void notifyOutboundCancelled(String outboundNo, boolean reversed) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_OUTBOUND",
                 "出库申请作废",
-                String.format("您的出库申请【%s】已作废，未产生库存变动", outboundNo));
+                reversed
+                        ? String.format("您的出库申请【%s】已作废，出库库存已按明细加回", outboundNo)
+                        : String.format("您的出库申请【%s】已作废，未产生库存变动", outboundNo));
     }
 
     /**
-     * 门店提交盘点单后，通知平台管理员审核差异
+     * 门店提交盘点单后，通知员工审核差异
+     *
+     * @param storeName 门店名称
+     * @param stocktakeNo 盘点单号
+     * @param itemCount 盘点项数
      */
     @Override
-    public void notifyStocktakeSubmitted(Long storeId, String storeName, String stocktakeNo, int itemCount) {
-        sendToAdmin(NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
+    public void notifyStocktakeSubmitted(String storeName, String stocktakeNo, int itemCount) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
                 "新盘点单",
                 String.format("%s 提交了盘点单【%s】，共%d项商品，请及时审核", storeName, stocktakeNo, itemCount));
     }
 
     /**
      * 盘点差异审核通过并调账后通知门店
+     *
+     * @param stocktakeNo 盘点单号
      */
     @Override
-    public void notifyStocktakeApproved(Long storeId, String stocktakeNo) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
+    public void notifyStocktakeApproved(String stocktakeNo) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
                 "盘点差异已生效",
                 String.format("您的盘点单【%s】已审核通过，账面库存已按实盘数量调整", stocktakeNo));
     }
 
     /**
      * 盘点单被驳回后通知门店并附上原因，驳回不产生库存变动
+     *
+     * @param stocktakeNo 盘点单号
+     * @param reason 驳回原因
      */
     @Override
-    public void notifyStocktakeRejected(Long storeId, String stocktakeNo, String reason) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
+    public void notifyStocktakeRejected(String stocktakeNo, String reason) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
                 "盘点单驳回",
                 String.format("您的盘点单【%s】已被驳回，原因：%s", stocktakeNo, reason));
     }
 
     /**
      * 盘点单作废后通知门店，作废不产生库存变动
+     *
+     * @param stocktakeNo 盘点单号
      */
     @Override
-    public void notifyStocktakeCancelled(Long storeId, String stocktakeNo) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
+    public void notifyStocktakeCancelled(String stocktakeNo) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_STOCKTAKE",
                 "盘点单作废",
                 String.format("您的盘点单【%s】已作废，未产生库存变动", stocktakeNo));
     }
 
     /**
-     * 门店发起调拨后通知管理员审核
+     * 门店发起调拨后通知员工审核
+     *
+     * @param storeName 发起门店名称
+     * @param transferNo 调拨单号
+     * @param itemCount 调拨项数
      */
     @Override
-    public void notifyTransferSubmitted(Long storeId, String storeName, String transferNo, int itemCount) {
-        sendToAdmin(NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
+    public void notifyTransferSubmitted(String storeName, String transferNo, int itemCount) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
                 "新调拨申请",
                 String.format("%s 提交了调拨单【%s】，共%d项商品，请及时审核", storeName, transferNo, itemCount));
     }
 
     /**
-     * 调拨审核通过、商品在途中，通知调入门店确认收货
+     * 调拨审核通过、商品在途中，通知员工确认收货
+     *
+     * @param fromStoreName 调出门店名称
+     * @param transferNo 调拨单号
      */
     @Override
-    public void notifyTransferApproved(Long toStoreId, String fromStoreName, String transferNo) {
-        sendToStore(toStoreId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
+    public void notifyTransferApproved(String fromStoreName, String transferNo) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
                 "调拨商品在途",
                 String.format("来自 %s 的调拨单【%s】已审核通过，商品在途中，请到货后确认收货",
                         fromStoreName == null ? "调出门店" : fromStoreName, transferNo));
@@ -527,130 +516,93 @@ public class SysNotificationServiceImpl implements SysNotificationService {
 
     /**
      * 调拨单被驳回后通知调出门店并附上原因，驳回不产生库存变动
+     *
+     * @param transferNo 调拨单号
+     * @param reason 驳回原因
      */
     @Override
-    public void notifyTransferRejected(Long storeId, String transferNo, String reason) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
+    public void notifyTransferRejected(String transferNo, String reason) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
                 "调拨单驳回",
                 String.format("您的调拨单【%s】已被驳回，原因：%s", transferNo, reason));
     }
 
     /**
      * 调拨单作废后通知调出门店，作废不产生库存变动
+     *
+     * @param transferNo 调拨单号
      */
     @Override
-    public void notifyTransferCancelled(Long storeId, String transferNo) {
-        sendToStore(storeId, NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
+    public void notifyTransferCancelled(String transferNo) {
+        sendToStore(NotifyTypeEnum.BUSINESS.getCode(), "WMS_TRANSFER",
                 "调拨单作废",
                 String.format("您的调拨单【%s】已作废，未产生库存变动", transferNo));
     }
 
-    // 管理后台便捷方法实现
+    // 管理后台发送
 
     /**
-     * 管理后台发送通知：按通知编码校验配置与站内信开关后，向全部、指定类型或指定账号批量投递
+     * 管理后台发送通知：先校验通知编码与站内信开关，再按接收范围逐个收件人走
+     * {@link #doSend}，与业务通知共用同一套配置与偏好门禁
      *
      * @param vo 发送通知请求，包含通知编码、标题、内容、接收者类型与接收者ID列表
      */
     @Override
     public void sendNotice(AdminSendNoticeVO vo) {
-        if (vo.getTitle() == null || vo.getContent() == null) {
-            throw new IllegalArgumentException("标题和内容不能为空");
-        }
-        
-        // 直接使用 notifyCode（配置编码）
         String notifyCode = vo.getNotifyCode();
-        
-        // 如果 notifyCode 为空，默认为系统通知
-        if (notifyCode == null) {
-           throw new BusinessException("发送通知失败，通知编码notifyCode不能为空");
-        }
-        LambdaQueryWrapper<SysNoticeConfig> wrapper = new LambdaQueryWrapper<SysNoticeConfig>()
+        SysNoticeConfig config = sysNoticeConfigMapper.selectOne(new LambdaQueryWrapper<SysNoticeConfig>()
                 .eq(SysNoticeConfig::getNoticeCode, notifyCode)
-                .eq(SysNoticeConfig::getSysEnabled, StatusEnum.CommontStatus.ENABLED.getValue());
-        SysNoticeConfig sysNoticeConfig = sysNoticeConfigMapper.selectOne(wrapper);
-        if (sysNoticeConfig == null) {
-            throw new BusinessException("发送通知失败，通知编码notifyCode不存在");
+                .eq(SysNoticeConfig::getSysEnabled, StatusEnum.CommontStatus.ENABLED.getValue()));
+        if (config == null) {
+            throw new BusinessException("发送通知失败，通知编码notifyCode不存在或未开启站内信");
         }
-        List<SysNotification> batch = new ArrayList<>();
 
-        // receiverType: all-全部 / 0-门店 / 1-供应商 / 2-管理员
+        // receiverType: all-全部 / 0-门店员工 / 1-供应商账号
         if ("all".equals(vo.getReceiverType())) {
-            // 单店版的门店接收者就是内部员工，账号统一在 sys_user
-            List<SysUser> stores = sysUserMapper.selectList(
-                    new LambdaQueryWrapper<SysUser>().eq(SysUser::getStatus, StatusEnum.CommontStatus.ENABLED.getValue()));
-            for (SysUser sa : stores) {
-                batch.add(buildNotification(ReceiverTypeEnum.STORE.getCode(), sa.getId(), sysNoticeConfig.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent()));
+            sendToStore(config.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent());
+            sendToSupplierAccounts(config.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent());
+        } else if (ReceiverTypeEnum.STORE.getCode().equals(vo.getReceiverType())) {
+            for (Long id : requireReceiverIds(vo)) {
+                doSend(ReceiverTypeEnum.STORE.getCode(), id, config.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent());
             }
-            // 发送给所有供应商账号
-            List<SupplierAccount> suppliers = supplierAccountMapper.selectList(
-                    new LambdaQueryWrapper<SupplierAccount>().eq(SupplierAccount::getStatus, StatusEnum.CommontStatus.ENABLED.getValue()));
-            for (SupplierAccount sa : suppliers) {
-                batch.add(buildNotification(ReceiverTypeEnum.SUPPLIER.getCode(), sa.getId(), sysNoticeConfig.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent()));
-            }
-        } else if (ReceiverTypeEnum.STORE.getCode().equals(vo.getReceiverType()) && vo.getReceiverIds() != null) {
-            // 发送给指定门店账号
-            for (Long id : vo.getReceiverIds()) {
-                batch.add(buildNotification(ReceiverTypeEnum.STORE.getCode(), id, sysNoticeConfig.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent()));
-            }
-        } else if (ReceiverTypeEnum.SUPPLIER.getCode().equals(vo.getReceiverType()) && vo.getReceiverIds() != null) {
-            // 发送给指定供应商账号
-            for (Long id : vo.getReceiverIds()) {
-                batch.add(buildNotification(ReceiverTypeEnum.SUPPLIER.getCode(), id, sysNoticeConfig.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent()));
-            }
-        } else if (ReceiverTypeEnum.ADMIN.getCode().equals(vo.getReceiverType()) && vo.getReceiverIds() != null) {
-            // 发送给指定管理员
-            for (Long id : vo.getReceiverIds()) {
-                batch.add(buildNotification(ReceiverTypeEnum.ADMIN.getCode(), id, sysNoticeConfig.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent()));
+        } else if (ReceiverTypeEnum.SUPPLIER.getCode().equals(vo.getReceiverType())) {
+            for (Long id : requireReceiverIds(vo)) {
+                doSend(ReceiverTypeEnum.SUPPLIER.getCode(), id, config.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent());
             }
         } else {
-            // 默认作为系统广播（管理员通知）
-            batch.add(buildNotification(ReceiverTypeEnum.ADMIN.getCode(), 0L, sysNoticeConfig.getNoticeType(), notifyCode, vo.getTitle(), vo.getContent()));
+            throw new BusinessException("RECEIVER_TYPE_INVALID", "接收者类型不合法");
         }
+        log.info("发送通知: title={}, notifyCode={}, receiverType={}", vo.getTitle(), notifyCode, vo.getReceiverType());
+    }
 
-        if (!batch.isEmpty()) {
-            sendBatch(batch);
-            log.info("发送通知: title={}, notifyCode={}, receiverType={}, count={}", vo.getTitle(), notifyCode, vo.getReceiverType(), batch.size());
+    /** 指定接收者范围必须给出账号ID，否则一条都发不出去 */
+    private List<Long> requireReceiverIds(AdminSendNoticeVO vo) {
+        if (vo.getReceiverIds() == null || vo.getReceiverIds().isEmpty()) {
+            throw new BusinessException("RECEIVER_REQUIRED", "指定接收者时必须选择接收者");
         }
+        return vo.getReceiverIds();
     }
 
     /**
-     * 构建通知对象
-     */
-    private SysNotification buildNotification(String receiverType, Long receiverId, String notifyType, String notifyCode, String title, String content) {
-        SysNotification n = new SysNotification();
-        n.setReceiverType(receiverType);
-        n.setReceiverId(receiverId);
-        n.setNotifyType(notifyType);
-        n.setNotifyCode(notifyCode); // 设置通知编码（配置标识）
-        n.setTitle(title);
-        n.setContent(content);
-        n.setIsRead(Constants.UNREAD);
-        n.setPushChannel(PushChannelEnum.INTERNAL.getCode());
-        return n;
-    }
-
-    /**
-     * 批量补全消息的接收人账号与名称，按门店、供应商账号分别批量查询，避免逐条查库
+     * 批量补全消息的接收人账号与名称，按员工、供应商账号分别批量查询，避免逐条查库
      *
-     * @param notifications 待补全的消息列表，管理员消息固定显示为“平台管理员”
+     * @param notifications 待补全的消息列表
      */
     @Override
     public void enrichWithReceiverInfo(List<SysNotification> notifications) {
         if (notifications == null || notifications.isEmpty()) return;
 
-        // 收集需要查询的账号ID（按类型分组）
-        List<Long> storeAccountIds = notifications.stream()
-                .filter(n -> n.getReceiverType() != null && ReceiverTypeEnum.STORE.getCode().equals(n.getReceiverType()) && n.getReceiverId() != null)
+        // 收集需要查询的账号ID（按类型分组）：两类账号的ID共用一段数值空间，只能按类型分别反查
+        List<Long> storeUserIds = notifications.stream()
+                .filter(n -> ReceiverTypeEnum.STORE.getCode().equals(n.getReceiverType()) && n.getReceiverId() != null)
                 .map(SysNotification::getReceiverId).collect(Collectors.toList());
         List<Long> supplierAccountIds = notifications.stream()
-                .filter(n -> n.getReceiverType() != null && ReceiverTypeEnum.SUPPLIER.getCode().equals(n.getReceiverType()) && n.getReceiverId() != null)
+                .filter(n -> ReceiverTypeEnum.SUPPLIER.getCode().equals(n.getReceiverType()) && n.getReceiverId() != null)
                 .map(SysNotification::getReceiverId).collect(Collectors.toList());
 
-        // 批量查询账号信息
         Map<Long, SysUser> storeUserMap = new HashMap<>();
-        if (!storeAccountIds.isEmpty()) {
-            sysUserMapper.selectBatchIds(storeAccountIds)
+        if (!storeUserIds.isEmpty()) {
+            sysUserMapper.selectBatchIds(storeUserIds)
                     .forEach(u -> storeUserMap.put(u.getId(), u));
         }
         Map<Long, SupplierAccount> supplierAccountMap = new HashMap<>();
@@ -659,23 +611,18 @@ public class SysNotificationServiceImpl implements SysNotificationService {
                     .forEach(a -> supplierAccountMap.put(a.getId(), a));
         }
 
-        // 批量查询供应商名称
         Map<Long, String> supplierNameMap = new HashMap<>();
         if (!supplierAccountMap.isEmpty()) {
             List<Long> supplierIds = supplierAccountMap.values().stream()
-                    .map(SupplierAccount::getSupplierId).distinct().collect(Collectors.toList());
-            supplierMapper.selectBatchIds(supplierIds)
-                    .forEach(s -> supplierNameMap.put(s.getId(), s.getSupplierName()));
+                    .map(SupplierAccount::getSupplierId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+            if (!supplierIds.isEmpty()) {
+                supplierMapper.selectBatchIds(supplierIds)
+                        .forEach(s -> supplierNameMap.put(s.getId(), s.getSupplierName()));
+            }
         }
 
-        // 填充每条通知的接收人信息
         for (SysNotification n : notifications) {
-            if (n.getReceiverType() == null) continue;
-            if(ReceiverTypeEnum.ADMIN.getCode().equals(n.getReceiverType())){
-                n.setReceiverName("平台管理员");
-                n.setReceiverAccount("admin");
-            }
-            if(ReceiverTypeEnum.STORE.getCode().equals(n.getReceiverType())){
+            if (ReceiverTypeEnum.STORE.getCode().equals(n.getReceiverType())) {
                 SysUser user = storeUserMap.get(n.getReceiverId());
                 if (user != null) {
                     n.setReceiverAccount(user.getUsername());
@@ -683,8 +630,7 @@ public class SysNotificationServiceImpl implements SysNotificationService {
                 } else {
                     n.setReceiverName("员工账号#" + n.getReceiverId());
                 }
-            }
-            if(ReceiverTypeEnum.SUPPLIER.getCode().equals(n.getReceiverType())){
+            } else if (ReceiverTypeEnum.SUPPLIER.getCode().equals(n.getReceiverType())) {
                 SupplierAccount account = supplierAccountMap.get(n.getReceiverId());
                 if (account != null) {
                     n.setReceiverAccount(account.getAccount());
@@ -699,14 +645,20 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     // 私有辅助方法
 
     /**
-     * 发送通知给门店：单店版只有一家门店，启用的内部员工账号即为接收者
+     * 发送通知给门店：单店版没有「某个门店的账号」这一层，全部启用员工都是收件人
+     *
+     * @param notifyType 通知类型编码
+     * @param notifyCode 通知配置编码，如 PURCHASE_ORDER
+     * @param title 消息标题
+     * @param content 消息正文
      */
-    private void sendToStore(Long storeId, String notifyType, String notifyCode, String title, String content) {
+    private void sendToStore(String notifyType, String notifyCode, String title, String content) {
         List<SysUser> accounts = sysUserMapper.selectList(
                 new LambdaQueryWrapper<SysUser>()
+                        .select(SysUser::getId)
                         .eq(SysUser::getStatus, StatusEnum.CommontStatus.ENABLED.getValue()));
         if (accounts.isEmpty()) {
-            log.debug("[通知] 门店 {} 无启用的账号，跳过发送", storeId);
+            log.debug("[通知] 门店无启用的账号，跳过发送");
             return;
         }
         for (SysUser account : accounts) {
@@ -715,11 +667,36 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     }
 
     /**
-     * 发送通知给供应商：根据供应商ID查找对应账号，向每个账号各发一条
+     * 发送通知给全部启用供应商账号，用于管理后台的「全部用户」范围
+     *
+     * @param notifyType 通知类型编码
+     * @param notifyCode 通知配置编码
+     * @param title 消息标题
+     * @param content 消息正文
+     */
+    private void sendToSupplierAccounts(String notifyType, String notifyCode, String title, String content) {
+        List<SupplierAccount> accounts = supplierAccountMapper.selectList(
+                new LambdaQueryWrapper<SupplierAccount>()
+                        .select(SupplierAccount::getId)
+                        .eq(SupplierAccount::getStatus, StatusEnum.CommontStatus.ENABLED.getValue()));
+        for (SupplierAccount account : accounts) {
+            doSend(ReceiverTypeEnum.SUPPLIER.getCode(), account.getId(), notifyType, notifyCode, title, content);
+        }
+    }
+
+    /**
+     * 发送通知给指定供应商：根据供应商ID查找对应账号，向每个账号各发一条
+     *
+     * @param supplierId 供应商ID
+     * @param notifyType 通知类型编码
+     * @param notifyCode 通知配置编码
+     * @param title 消息标题
+     * @param content 消息正文
      */
     private void sendToSupplier(Long supplierId, String notifyType, String notifyCode, String title, String content) {
         List<SupplierAccount> accounts = supplierAccountMapper.selectList(
                 new LambdaQueryWrapper<SupplierAccount>()
+                        .select(SupplierAccount::getId)
                         .eq(SupplierAccount::getSupplierId, supplierId)
                         .eq(SupplierAccount::getStatus, StatusEnum.CommontStatus.ENABLED.getValue()));
         if (accounts.isEmpty()) {
@@ -732,22 +709,10 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     }
 
     /**
-     * 向平台管理员发一条站内通知，管理员以 receiverId=0 的广播形式接收
-     *
-     * @param notifyType 通知类型编码
-     * @param notifyCode 通知配置编码，如 PURCHASE_ORDER
-     * @param title 消息标题
-     * @param content 消息正文
-     */
-    private void sendToAdmin(String notifyType, String notifyCode, String title, String content) {
-        doSend(ReceiverTypeEnum.ADMIN.getCode(), 0L, notifyType, notifyCode, title, content);
-    }
-
-    /**
      * 单条消息落库：先校验通知配置的站内信开关与接收人的通知偏好，通过后以未读状态插入
      *
-     * @param receiverType 接收者类型：0 门店、1 供应商、2 管理员
-     * @param receiverId 接收者账号ID，0 表示广播
+     * @param receiverType 接收者类型：0 门店员工、1 供应商账号
+     * @param receiverId 接收者账号ID
      * @param notifyType 通知类型编码
      * @param notifyCode 通知配置编码
      * @param title 消息标题
@@ -760,8 +725,8 @@ public class SysNotificationServiceImpl implements SysNotificationService {
             return;
         }
 
-        // 检查用户级通知偏好：门店/供应商是否关闭了个人通知
-        if (!isUserNotificationEnabled(receiverType, receiverId)) {
+        // 检查用户级通知偏好：员工与供应商都能关掉自己的通知
+        if (!StatusEnum.CommontStatus.ENABLED.getValue().equals(notificationEnabled(receiverType, receiverId))) {
             log.debug("[通知] 用户 receiverType={}, receiverId={} 已关闭通知，跳过发送", receiverType, receiverId);
             return;
         }
@@ -770,7 +735,7 @@ public class SysNotificationServiceImpl implements SysNotificationService {
         notification.setReceiverType(receiverType);
         notification.setReceiverId(receiverId);
         notification.setNotifyType(notifyType);
-        notification.setNotifyCode(notifyCode); // 设置通知编码（配置标识）
+        notification.setNotifyCode(notifyCode);
         notification.setTitle(title);
         notification.setContent(content);
         notification.setIsRead(Constants.UNREAD);
@@ -780,33 +745,25 @@ public class SysNotificationServiceImpl implements SysNotificationService {
     }
 
     /**
-     * 检查用户级通知偏好是否允许发送
-     * @param receiverType 接收者类型：0-门店 1-供应商 2-管理员
-     * @param receiverId   接收者ID
-     * @return true=允许 false=用户已关闭
+     * 取账号表上的原始偏好值，账号不存在或类型未知时返回空，由 {@link #normalizeEnabled} 归为开启
      */
-    private boolean isUserNotificationEnabled(String receiverType, Long receiverId) {
-        // 管理员通知（receiverType=2）始终发送
-        if (ReceiverTypeEnum.ADMIN.getCode().equals(receiverType)) {
-            return true;
-        }
-        // receiverId=0 表示广播，不检查用户偏好
-        if (receiverId == null || receiverId == 0L) {
-            return true;
-        }
+    private String rawNotificationEnabled(String receiverType, Long receiverId) {
         if (ReceiverTypeEnum.STORE.getCode().equals(receiverType)) {
-            // 单店版门店接收者就是 sys_user 里的内部员工
             SysUser user = sysUserMapper.selectById(receiverId);
-            if (user == null) return true;
-            // null 或 0 表示开启，1 表示关闭
-            return user.getNotificationEnabled() == null || !StatusEnum.CommontStatus.DISABLED.getValue().equals(user.getNotificationEnabled());
-        } else if (ReceiverTypeEnum.SUPPLIER.getCode().equals(receiverType)) {
-            // 供应商账号
-            SupplierAccount account = supplierAccountMapper.selectById(receiverId);
-            if (account == null) return true;
-            return account.getNotificationEnabled() == null || !StatusEnum.CommontStatus.DISABLED.getValue().equals(account.getNotificationEnabled());
+            return user == null ? null : user.getNotificationEnabled();
         }
-        return true;
+        if (ReceiverTypeEnum.SUPPLIER.getCode().equals(receiverType)) {
+            SupplierAccount account = supplierAccountMapper.selectById(receiverId);
+            return account == null ? null : account.getNotificationEnabled();
+        }
+        return null;
+    }
+
+    /** 偏好列只有显式 '1' 才是关闭，null 与 '0' 都表示开启 */
+    private String normalizeEnabled(String value) {
+        return StatusEnum.CommontStatus.DISABLED.getValue().equals(value)
+                ? StatusEnum.CommontStatus.DISABLED.getValue()
+                : StatusEnum.CommontStatus.ENABLED.getValue();
     }
 
     /**

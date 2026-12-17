@@ -24,7 +24,7 @@
             <text class="pname">{{ personName }}</text>
             <text class="ptag ptag-store">员工</text>
           </view>
-          <text class="psub">{{ storeInfo.storeName || '未绑定门店' }}</text>
+          <text class="psub">{{ storeName }}</text>
         </view>
       </view>
     </view>
@@ -60,7 +60,8 @@ import { ref, computed } from 'vue'
 import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import CustomTabBar from '../../../components/CustomTabBar.vue'
 import ScIcon from '../../../components/ScIcon.vue'
-import { getStoreInfo, storeLogout } from '../../../utils/store-api'
+import authApi from '../../../utils/auth.js'
+import { clearSession, userInfo } from '../../../utils/session.js'
 import { applyStatusBar, getHeaderActionsStyle, getHeaderRowStyle, getStatusPadStyle } from '../../../utils/nav.js'
 
 // 头部顶端实际渲染色（插图 + head-tint 叠加后的结果），
@@ -74,12 +75,9 @@ const statusPadStyle = ref(getStatusPadStyle())
 const headBarRowStyle = ref(getHeaderRowStyle())
 
 const tabBarRef = ref(null)
-// 单店版登录账号即员工本人，姓名优先于门店名
-const currentUser = ref(uni.getStorageSync('userInfo') || {})
-const personName = computed(() => currentUser.value.realName || currentUser.value.username || '员工')
-const storeInfo = ref({
-  storeName: ''
-})
+// 单店版登录账号即员工本人，姓名优先于门店名；两项都来自会话快照
+const personName = computed(() => userInfo.value.realName || userInfo.value.username || '员工')
+const storeName = computed(() => userInfo.value.storeName || '门店')
 
 // 仓储与异常入口已整组搬进首页宫格，这里只留账号侧的内容，分组与供应商端「我的」保持一致
 const menuGroups = computed(() => [
@@ -114,19 +112,6 @@ function goPrivacy() {
   uni.navigateTo({ url: '/pages/store/mine/privacy' })
 }
 
-async function fetchStoreInfo() {
-  try {
-    const res = await getStoreInfo()
-    if (res.code === 200 && res.data) {
-      storeInfo.value = {
-        storeName: res.data.storeName || ''
-      }
-    }
-  } catch (e) {
-    console.error('获取门店信息失败', e)
-  }
-}
-
 function handleLogout() {
   uni.showModal({
     title: '提示',
@@ -134,11 +119,11 @@ function handleLogout() {
     success: async (res) => {
       if (res.confirm) {
         try {
-          await storeLogout()
+          await authApi.storeLogout()
         } catch (e) {
           console.error('退出登录失败', e)
         } finally {
-          uni.clearStorageSync()
+          clearSession()
           uni.reLaunch({ url: '/pages/login/index' })
         }
       }
@@ -152,12 +137,12 @@ onShow(() => {
   }
   // 状态栏底色与浅色头部同色，深色文字
   applyStatusBar({ background: HEAD_TOP_COLOR, light: false })
-  fetchStoreInfo()
+  authApi.refreshStaffContext()
 })
 
 // pages.json 已开启下拉刷新，缺少该回调会一直停在「刷新中」
 onPullDownRefresh(async () => {
-  await fetchStoreInfo()
+  await authApi.refreshStaffContext()
   uni.stopPullDownRefresh()
 })
 </script>

@@ -2,149 +2,67 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.supplychain.module.purchase.mapper.PurchaseOrderMapper">
 
-    <!-- 门店采购单DTO结果映射 -->
-    <resultMap id="StorePurchaseOrderResultMap" type="com.supplychain.module.store.dto.StorePurchaseOrderDTO">
-        <id column="order_id" property="id"/>
-        <result column="order_no" property="orderNo"/>
-        <result column="supplier_id" property="supplierId"/>
-        <result column="supplier_name" property="supplierName"/>
-        <result column="total_amount" property="totalAmount"/>
-        <result column="status" property="status"/>
-        <result column="create_time" property="createTime"/>
-        <result column="item_count" property="itemCount"/>
-        <result column="product_summary" property="productSummary"/>
-
-        <!-- 商品明细集合 -->
-        <collection property="items" ofType="com.supplychain.module.store.dto.StorePurchaseOrderDTO$ItemDTO">
-            <id column="item_id" property="productId"/>
-            <result column="product_id" property="productId"/>
-            <result column="product_name" property="productName"/>
-            <result column="product_code" property="productCode"/>
-            <result column="specification" property="specification"/>
-            <result column="unit" property="unit"/>
-            <result column="quantity" property="quantity"/>
-            <result column="unit_price" property="unitPrice"/>
-            <result column="subtotal" property="subtotal"/>
-            <result column="picking_status" property="pickingStatus"/>
-        </collection>
-    </resultMap>
-
-    <!-- 分页查询门店采购单列表（联表查询，手动分页） -->
-    <select id="selectStoreOrderPage" resultMap="StorePurchaseOrderResultMap">
-        SELECT
-            po.id AS order_id,
-            po.order_no,
-            po.supplier_id,
-            po.supplier_name,
-            po.total_amount,
-            po.status,
-            DATE_FORMAT(po.create_time, '%Y-%m-%d %H:%i:%s') AS create_time,
-            poi.id AS item_id,
-            poi.product_id,
-            poi.product_name,
-            poi.product_code,
-            poi.specification,
-            poi.unit,
-            poi.quantity,
-            poi.unit_price,
-            poi.subtotal,
-            poi.picking_status
-        FROM (
-            SELECT DISTINCT po.id, po.create_time
-            FROM purchase_order po
-            INNER JOIN purchase_order_item poi ON po.id = poi.order_id
-            WHERE po.deleted = 0
-              AND poi.deleted = 0
+    <!--
+        待收货过滤：本店有明细、单据还没结案，再按收货 tab 收窄。
+        分页与计数共用这一段，否则列表条数与首页待办数会各说一套。
+    -->
+    <sql id="pendingReceivingFilter">
+        AND EXISTS (
+            SELECT 1 FROM purchase_order_item poi
+            WHERE poi.order_id = po.id
               AND poi.store_id = #{storeId}
-              <!-- 待审核/已驳回/已作废的采购单还没生效或已终止，门店端任何 Tab 都不该看到 -->
-              AND po.status NOT IN ('9', '10', '11')
-            <if test="status != null and status != ''">
-              AND po.status = #{status}
-            </if>
-            <if test="keyword != null and keyword != ''">
-              AND po.order_no LIKE CONCAT('%', #{keyword}, '%')
-            </if>
-            ORDER BY po.create_time DESC
-            LIMIT #{offset}, #{pageSize}
-        ) AS temp
-        INNER JOIN purchase_order po ON temp.id = po.id
-        INNER JOIN purchase_order_item poi ON po.id = poi.order_id
-        WHERE poi.store_id = #{storeId}
-          AND poi.deleted = 0
-        ORDER BY po.create_time DESC
-    </select>
-
-    <!-- 查询门店采购单总数（去重后） -->
-    <select id="selectStoreOrderCount" resultType="long">
-        SELECT COUNT(DISTINCT po.id)
-        FROM purchase_order po
-        INNER JOIN purchase_order_item poi ON po.id = poi.order_id
-        WHERE po.deleted = 0
-          AND poi.deleted = 0
-          AND poi.store_id = #{storeId}
-          AND po.status NOT IN ('9', '10', '11')
-        <if test="status != null and status != ''">
-          AND po.status = #{status}
-        </if>
-        <if test="keyword != null and keyword != ''">
-          AND po.order_no LIKE CONCAT('%', #{keyword}, '%')
-        </if>
-    </select>
-
-    <!-- 统计门店采购单各状态数量：异常优先，其次已收货（含部分收货），其余计入进行中 -->
-    <select id="selectStoreOrderStatistics" resultType="java.util.Map">
-        SELECT
-            SUM(CASE WHEN isException = 1 OR isCompleted = 1 THEN 0 ELSE 1 END) AS inProgress,
-            SUM(CASE WHEN isException = 1 THEN 0 ELSE isCompleted END) AS completed,
-            SUM(isException) AS exception,
-            COUNT(*) AS total
-        FROM (
-            SELECT
-                po.id,
-                CASE
-                    WHEN po.status = '6' OR
-                         (po.status IN ('7','8') AND
-                          EXISTS (SELECT 1 FROM purchase_order_item poi2
-                                  WHERE poi2.order_id = po.id AND poi2.store_id = #{storeId} AND poi2.deleted = 0
-                                    AND poi2.picking_status = '3'))
-                    THEN 1 ELSE 0 END AS isException,
-                CASE
-                    WHEN po.status = '5' OR
-                         (po.status IN ('7','8') AND
-                          NOT EXISTS (SELECT 1 FROM purchase_order_item poi3
-                                      WHERE poi3.order_id = po.id AND poi3.store_id = #{storeId} AND poi3.deleted = 0
-                                        AND poi3.picking_status NOT IN ('1','2','3')))
-                    THEN 1 ELSE 0 END AS isCompleted
-            FROM purchase_order po
-            INNER JOIN purchase_order_item poi ON po.id = poi.order_id
-            WHERE po.deleted = 0
               AND poi.deleted = 0
-              AND poi.store_id = #{storeId}
-              <!-- 与列表同口径：未生效的单据不进统计，否则总数与百分比一起偏大 -->
-              AND po.status NOT IN ('9', '10', '11')
-            GROUP BY po.id
-        ) AS temp
-    </select>
+        )
+        <!-- 带异常明细的部分收货/部分异常单在异常列表处理，不占收货列表 -->
+        AND NOT (
+            po.status IN ('7', '8')
+            AND EXISTS (
+                SELECT 1 FROM purchase_order_item poi2
+                WHERE poi2.order_id = po.id
+                  AND poi2.store_id = #{storeId}
+                  AND poi2.deleted = 0
+                  AND poi2.picking_status = '3'
+            )
+        )
+        <choose>
+            <when test='status == null or status == ""'>
+                <!-- 全部：已发货、门店待收货、部分收货、部分异常、已完结 -->
+                AND po.status IN ('3', '4', '7', '8', '5')
+            </when>
+            <when test='status == "5"'>
+                <!-- 已收货：部分收货、部分异常、已完结 -->
+                AND po.status IN ('7', '8', '5')
+            </when>
+            <otherwise>
+                <!-- 待收货：已发货之后且仍有未收货明细 -->
+                AND po.status IN ('3', '4', '7', '8')
+                AND EXISTS (
+                    SELECT 1 FROM purchase_order_item poi2
+                    WHERE poi2.order_id = po.id
+                      AND poi2.store_id = #{storeId}
+                      AND poi2.deleted = 0
+                      AND poi2.picking_status NOT IN ('1', '2', '3')
+                )
+            </otherwise>
+        </choose>
+    </sql>
 
-    <!-- 门店待收货DTO结果映射 -->
-    <resultMap id="StorePendingReceivingResultMap" type="com.supplychain.module.store.dto.StorePendingReceivingDTO">
+    <resultMap id="PendingReceivingResultMap" type="com.supplychain.module.purchase.dto.PendingReceivingOrderDTO">
         <id column="order_id" property="id"/>
         <result column="order_no" property="orderNo"/>
         <result column="supplier_name" property="supplierName"/>
         <result column="status" property="status"/>
+        <result column="delivery_mode" property="deliveryMode"/>
         <result column="create_time" property="createTime"/>
-        <result column="total_amount" property="totalAmount"/>
-        <result column="goods_summary" property="goodsSummary"/>
         <result column="ship_time" property="shipTime"/>
         <result column="receipt_time" property="receiptTime"/>
-        <result column="receipt_status" property="receiptStatus"/>
         <result column="abnormal_type" property="abnormalType"/>
         <result column="abnormal_status" property="abnormalStatus"/>
         <result column="resolve_method" property="resolveMethod"/>
         <result column="handle_result" property="handleResult"/>
         <result column="admin_remark" property="adminRemark"/>
 
-        <!-- 商品明细集合 -->
+        <!-- 商品明细集合：收货只看数量与验收结果，进价口径不在这一列 -->
         <collection property="items" ofType="com.supplychain.module.purchase.dto.PendingReceivingItemDTO">
             <id column="item_id" property="id"/>
             <result column="product_id" property="productId"/>
@@ -154,8 +72,6 @@
             <result column="unit" property="unit"/>
             <result column="quantity" property="quantity"/>
             <result column="shipped_quantity" property="shippedQuantity"/>
-            <result column="unit_price" property="unitPrice"/>
-            <result column="subtotal" property="subtotal"/>
             <result column="picking_status" property="pickingStatus"/>
             <result column="picked_quantity" property="pickedQuantity"/>
             <result column="damaged_total" property="damagedQuantity"/>
@@ -163,15 +79,16 @@
         </collection>
     </resultMap>
 
-    <!-- 分页查询门店待收货列表（先按采购单分页，再联表带出明细） -->
-    <select id="selectStorePendingReceivingPage" resultMap="StorePendingReceivingResultMap">
+    <!-- 分页查询待收货列表（先按采购单分页，再联表带出明细） -->
+    <select id="selectPendingReceivingPage" resultMap="PendingReceivingResultMap">
         SELECT
             po.id AS order_id,
             po.order_no,
             po.supplier_name,
+            po.status,
+            po.delivery_mode,
             po.create_time,
-            po.total_amount,
-            -- 本门店发货时间：取该门店已发货履约记录的发货时间
+            <!-- 本店发货时间：取本店已发货履约记录的发货时间 -->
             (SELECT MAX(pof.delivery_time) FROM purchase_order_fulfillment pof
              WHERE pof.order_id = po.id AND pof.store_id = #{storeId}
                AND pof.stage = '2' AND pof.deleted = 0) AS ship_time,
@@ -183,99 +100,24 @@
             poi.unit,
             poi.quantity,
             poi.actual_shipped_quantity AS shipped_quantity,
-            poi.unit_price,
-            poi.subtotal,
             poi.picking_status,
             poi.picked_quantity,
-            -- 破损数量按累计值统计，多次收货不能只看最近一次
+            <!-- 破损数量按累计值统计，多次收货不能只看最近一次 -->
             (SELECT IFNULL(SUM(ri3.damaged_quantity), 0)
              FROM receiving_item ri3
              WHERE ri3.order_item_id = poi.id AND ri3.deleted = 0) AS damaged_total,
             ri.result AS receiving_result,
             rr.receiving_time AS receipt_time,
-            rr.status AS receipt_status,
             pa.abnormal_type,
             pa.abnormal_status,
             pa.resolve_method,
             pa.handle_result,
-            pa.admin_remark,
-            -- 状态转换：根据门店明细状态确定显示的状态
-            CASE
-                WHEN po.status IN ('7', '8') THEN
-                    CASE
-                        WHEN EXISTS (
-                            SELECT 1 FROM purchase_order_item poi2
-                            WHERE poi2.order_id = po.id
-                            AND poi2.store_id = #{storeId}
-                            AND poi2.deleted = 0
-                            AND poi2.picking_status = '3'
-                        ) THEN '6' -- 有异常，显示异常状态
-                        WHEN NOT EXISTS (
-                            SELECT 1 FROM purchase_order_item poi2
-                            WHERE poi2.order_id = po.id
-                            AND poi2.store_id = #{storeId}
-                            AND poi2.deleted = 0
-                            AND poi2.picking_status NOT IN ('1', '2', '3')
-                        ) THEN '5' -- 全部收货完成（含数量不足的部分收货），显示已完结
-                        ELSE '4' -- 还有未收货的，显示门店待收货
-                    END
-                ELSE po.status
-            END AS status,
-            -- 商品摘要
-            (
-                SELECT CONCAT(
-                    (SELECT poi2.product_name FROM purchase_order_item poi2
-                     WHERE poi2.order_id = po.id AND poi2.store_id = #{storeId} AND poi2.deleted = 0
-                     LIMIT 1),
-                    ' 等',
-                    COUNT(*),
-                    '项'
-                )
-                FROM purchase_order_item poi2
-                WHERE poi2.order_id = po.id AND poi2.store_id = #{storeId} AND poi2.deleted = 0
-            ) AS goods_summary
+            pa.admin_remark
         FROM (
-            SELECT DISTINCT po.id, po.create_time
+            SELECT po.id, po.create_time
             FROM purchase_order po
             WHERE po.deleted = 0
-              AND EXISTS (
-                  SELECT 1 FROM purchase_order_item poi
-                  WHERE poi.order_id = po.id
-                    AND poi.store_id = #{storeId}
-                    AND poi.deleted = 0
-              )
-              -- 排除转换后为履约异常('6')的订单（履约异常在异常列表中查看）
-              AND NOT (
-                  po.status IN ('7', '8')
-                  AND EXISTS (
-                      SELECT 1 FROM purchase_order_item poi2
-                      WHERE poi2.order_id = po.id
-                      AND poi2.store_id = #{storeId}
-                      AND poi2.deleted = 0
-                      AND poi2.picking_status = '3'
-                  )
-              )
-              <choose>
-                  <when test='status == null or status == ""'>
-                      -- 全部：已发货、门店待收货、部分收货、部分异常、已完结
-                      AND po.status IN ('3', '4', '7', '8', '5')
-                  </when>
-                  <when test='status == "5"'>
-                      -- 已收货：部分收货、部分异常、已完结
-                      AND po.status IN ('7', '8', '5')
-                  </when>
-                  <otherwise>
-                      -- 待收货：已发货、门店待收货、部分收货、部分异常，且仍有未收货明细
-                      AND po.status IN ('3', '4', '7', '8')
-                      AND EXISTS (
-                          SELECT 1 FROM purchase_order_item poi2
-                          WHERE poi2.order_id = po.id
-                          AND poi2.store_id = #{storeId}
-                          AND poi2.deleted = 0
-                          AND poi2.picking_status NOT IN ('1', '2', '3')
-                      )
-                  </otherwise>
-              </choose>
+            <include refid="pendingReceivingFilter"/>
             ORDER BY po.create_time DESC, po.id DESC
             LIMIT #{offset}, #{pageSize}
         ) AS temp
@@ -287,13 +129,13 @@
             WHERE ri2.order_item_id = poi.id AND ri2.deleted = 0
             ORDER BY ri2.id DESC LIMIT 1
         )
-        <!-- 本门店最近一次收货记录 -->
+        <!-- 本店最近一次收货记录 -->
         LEFT JOIN receiving_record rr ON rr.id = (
             SELECT rr2.id FROM receiving_record rr2
             WHERE rr2.order_id = po.id AND rr2.store_id = #{storeId} AND rr2.deleted = 0
             ORDER BY rr2.id DESC LIMIT 1
         )
-        <!-- 本门店最近一次异常工单，用于展示处理结果 -->
+        <!-- 本店最近一次异常工单，用于展示处理结果 -->
         LEFT JOIN purchase_order_abnormal pa ON pa.id = (
             SELECT pa2.id FROM purchase_order_abnormal pa2
             WHERE pa2.order_id = po.id AND pa2.deleted = 0
@@ -305,45 +147,12 @@
         ORDER BY po.create_time DESC, po.id DESC
     </select>
 
-    <!-- 统计门店待收货采购单数量（按采购单去重） -->
-    <select id="selectStorePendingReceivingCount" resultType="long">
+    <!-- 统计待收货采购单数量：与分页查询共用同一段过滤条件 -->
+    <select id="selectPendingReceivingCount" resultType="long">
         SELECT COUNT(*)
         FROM purchase_order po
         WHERE po.deleted = 0
-          AND EXISTS (
-              SELECT 1 FROM purchase_order_item poi
-              WHERE poi.order_id = po.id
-                AND poi.store_id = #{storeId}
-                AND poi.deleted = 0
-          )
-          AND NOT (
-              po.status IN ('7', '8')
-              AND EXISTS (
-                  SELECT 1 FROM purchase_order_item poi2
-                  WHERE poi2.order_id = po.id
-                  AND poi2.store_id = #{storeId}
-                  AND poi2.deleted = 0
-                  AND poi2.picking_status = '3'
-              )
-          )
-          <choose>
-              <when test='status == null or status == ""'>
-                  AND po.status IN ('3', '4', '7', '8', '5')
-              </when>
-              <when test='status == "5"'>
-                  AND po.status IN ('7', '8', '5')
-              </when>
-              <otherwise>
-                  AND po.status IN ('3', '4', '7', '8')
-                  AND EXISTS (
-                      SELECT 1 FROM purchase_order_item poi2
-                      WHERE poi2.order_id = po.id
-                      AND poi2.store_id = #{storeId}
-                      AND poi2.deleted = 0
-                      AND poi2.picking_status NOT IN ('1', '2', '3')
-                  )
-              </otherwise>
-          </choose>
+        <include refid="pendingReceivingFilter"/>
     </select>
 
     <!-- 一次查询采购单各状态统计数量 -->

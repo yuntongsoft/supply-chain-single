@@ -5,6 +5,7 @@ import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.dto.Result;
 import com.supplychain.module.purchase.dto.PurchaseOrderAbnormalDTO;
+import com.supplychain.module.purchase.dto.PurchaseOrderAbnormalStatisticsDTO;
 import com.supplychain.module.purchase.service.PurchaseOrderAbnormalService;
 import com.supplychain.module.purchase.vo.SupplierAbnormalResponseVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,10 +47,9 @@ public class SupplierPurchaseOrderAbnormalController {
     @GetMapping("/my-list")
     @Operation(summary = "我的异常列表（当前供应商）")
     public Result<PageResult<PurchaseOrderAbnormalDTO>> myList(@Valid PageParam param,
-                                                               @RequestParam(required = false) Integer abnormalStatus,
+                                                               @RequestParam(required = false) Integer statusBucket,
                                                                @RequestParam(required = false) String keyword) {
-        // 从 Session 获取当前供应商ID，查询该供应商的异常
-        return Result.success(abnormalService.pageBySupplier(param, abnormalStatus, keyword));
+        return Result.success(abnormalService.pageBySupplier(param, statusBucket, keyword));
     }
 
     @GetMapping("/{id}")
@@ -64,9 +64,9 @@ public class SupplierPurchaseOrderAbnormalController {
         return Result.success(abnormalService.getSupplierByOrderId(orderId));
     }
 
-    @GetMapping("/stats")
-    @Operation(summary = "获取异常统计数据（按状态分组）")
-    public Result<Object> getStats() {
-        return Result.success(abnormalService.getSupplierStats());
+    @GetMapping("/statistics")
+    @Operation(summary = "获取异常统计数据（本供应商范围）")
+    public Result<PurchaseOrderAbnormalStatisticsDTO> statistics() {
+        return Result.success(abnormalService.getSupplierStatistics());
     }
 }

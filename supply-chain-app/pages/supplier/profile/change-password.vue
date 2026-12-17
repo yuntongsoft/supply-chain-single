@@ -28,7 +28,8 @@
 
 <script setup>
 import { ref } from 'vue'
-import { changeSupplierPassword } from '../../../utils/supplier-api'
+import authApi from '../../../utils/auth.js'
+import { clearSession } from '../../../utils/session.js'
 
 const submitting = ref(false)
 
@@ -71,24 +72,17 @@ async function handleSubmit() {
   try {
     submitting.value = true
     // 明文密码依赖 HTTPS 传输，由后端使用 BCrypt 加盐校验
-    const res = await changeSupplierPassword({
+    await authApi.changeSupplierPassword({
       oldPassword: formData.value.oldPassword,
       newPassword: formData.value.newPassword,
       confirmPassword: formData.value.confirmPassword
     })
-    if (res.code === 200) {
-      uni.showToast({ title: '密码修改成功', icon: 'success', duration: 1500 })
-      setTimeout(() => {
-        // 首次登录是 reLaunch 进来的，没有上一页可退，直接进首页
-        if (getCurrentPages().length > 1) {
-          uni.navigateBack()
-        } else {
-          uni.reLaunch({ url: '/pages/supplier/inquiry/index' })
-        }
-      }, 1500)
-    } else {
-      uni.showToast({ title: res.msg || '修改失败', icon: 'none' })
-    }
+    uni.showToast({ title: '密码修改成功，请重新登录', icon: 'none', duration: 1500 })
+    setTimeout(() => {
+      // 后端改密即下线该账号全部设备，本地会话要同步清掉，否则回前台还拿旧 Token 发请求
+      clearSession()
+      uni.reLaunch({ url: '/pages/login/index' })
+    }, 1500)
   } catch (e) {
     console.error('修改密码失败', e)
     // request 层已弹后端 msg，这里只兜本地异常

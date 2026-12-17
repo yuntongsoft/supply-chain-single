@@ -10,7 +10,7 @@
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item label="采购单号">{{ order.orderNo }}</el-descriptions-item>
           <el-descriptions-item label="供应商">{{ order.supplierName }}</el-descriptions-item>
-          <el-descriptions-item label="总金额">¥{{ order.totalAmount?.toLocaleString(undefined, { minimumFractionDigits: 2 }) || '0.00' }}</el-descriptions-item>
+          <el-descriptions-item v-if="canViewCost" label="总金额">{{ formatMoney(order.totalAmount) }}</el-descriptions-item>
           <el-descriptions-item label="当前状态">
             <el-tag :type="getStatusTag(order.status)" size="small">{{  getDictLabel('purchase_order_status', order.status) }}</el-tag>
           </el-descriptions-item>
@@ -35,12 +35,12 @@
             <template #default="{ row }">{{ getDictLabel('product_unit', row.unit) }}</template>
           </el-table-column>
           <el-table-column prop="quantity" label="数量" width="90" align="right" />
-          <el-table-column prop="unitPrice" label="单价(元)" width="110" align="right">
+          <el-table-column v-if="canViewCost" prop="unitPrice" label="单价(元)" width="110" align="right">
             <template #default="{ row }">
               <el-input-number v-model="row.unitPrice" :precision="4" :step="0.1" :min="0" size="small" controls-position="right" style="width:100%" />
             </template>
           </el-table-column>
-          <el-table-column prop="subtotal" label="小计(元)" width="120" align="right">
+          <el-table-column v-if="canViewCost" prop="subtotal" label="小计(元)" width="120" align="right">
             <template #default="{ row }">{{ formatMoney((row.unitPrice || 0) * (row.quantity || 0)) }}</template>
           </el-table-column>
         </el-table>
@@ -66,8 +66,10 @@ import { useDict } from '@/utils/dict'
 import { formatDate } from '@/utils/date'
 import { formatMoney } from '@/utils/format'
 import { PURCHASE_ORDER_STATUS_TAGS, getStatusTagType } from '@/utils/status'
+import { useCostView } from '@/utils/useCostView'
 
 const { getDictLabel } = useDict()
+const { canViewCost } = useCostView()
 
 /** 采购单商品明细行（可编辑单价） */
 interface OrderItemLine {
@@ -155,7 +157,9 @@ const handleSave = async () => {
       remark: editForm.remark || '',
       items: editForm.items.map((item) => ({
         id: item.id!,
-        unitPrice: item.unitPrice ?? 0
+        // 无成本权限时详情返回的单价是空值，这里回传 0 等于把采购价清零；
+        // 留空即「不改这一行的价」，与后端 preEditUpdate 只处理非空单价的口径一致
+        unitPrice: canViewCost.value ? item.unitPrice : undefined
       }))
     }
 

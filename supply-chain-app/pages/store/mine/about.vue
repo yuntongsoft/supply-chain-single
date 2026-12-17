@@ -48,23 +48,6 @@
       </view>
     </view>
 
-    <!-- 联系我们 -->
-    <view class="card">
-      <text class="card-title">联系我们</text>
-      <view class="cell">
-        <text class="cell-label">客服热线</text>
-        <text class="cell-value">400-123-4567</text>
-      </view>
-      <view class="cell">
-        <text class="cell-label">服务时间</text>
-        <text class="cell-value">9:00 - 18:00</text>
-      </view>
-      <view class="cell">
-        <text class="cell-label">服务邮箱</text>
-        <text class="cell-value">support@supplychain.com</text>
-      </view>
-    </view>
-
     <text class="footer">© 2026 供应链协同采购平台</text>
   </view>
 </template>
@@ -165,28 +148,6 @@ import ScIcon from '../../../components/ScIcon.vue'
   font-size: 23rpx;
   color: #9aa3b2;
   line-height: 1.6;
-}
-
-/* 联系信息 */
-.cell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20rpx 0;
-}
-
-.cell + .cell {
-  border-top: 1rpx solid #f3f5f9;
-}
-
-.cell-label {
-  font-size: 26rpx;
-  color: #8a94a6;
-}
-
-.cell-value {
-  font-size: 26rpx;
-  color: #1f2937;
 }
 
 .footer {

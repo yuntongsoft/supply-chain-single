@@ -16,7 +16,7 @@ import com.supplychain.module.wms.vo.WmsOutboundQueryVO;
 public interface WmsOutboundService {
 
     /**
-     * 分页查询出库单
+     * 分页查询出库单，单店版恒定按配置门店过滤
      *
      * @param param 分页参数
      * @param query 过滤条件
@@ -27,20 +27,18 @@ public interface WmsOutboundService {
     /**
      * 出库单详情
      *
-     * @param id      出库单ID
-     * @param storeId 门店ID，非空时校验单据归属，防止门店越权查看他店出库单
+     * @param id 出库单ID
      * @return 出库单及明细
      */
-    WmsOutboundOrderDTO detail(Long id, Long storeId);
+    WmsOutboundOrderDTO detail(Long id);
 
     /**
      * 登记出库申请，单据进入待审核，库存此时不动
      *
-     * @param saveVO 出库单入参
-     * @param storeId 门店ID，门店端由登录态传入并覆盖入参；管理端传 null 表示按入参门店登记
+     * @param saveVO 出库单入参，sourceType 标明录入渠道（门店 store、后台 manual）
      * @return 出库单ID
      */
-    Long create(WmsOutboundSaveVO saveVO, Long storeId);
+    Long create(WmsOutboundSaveVO saveVO);
 
     /**
      * 审核出库单：通过则按明细扣减库存并置为已出库，驳回则只改状态
@@ -52,20 +50,18 @@ public interface WmsOutboundService {
 
     /**
      * 作废出库单：待审核单据只改状态，已出库单据按明细写「出库作废回滚」流水把库存加回。
-     * 门店端只能撤回待审核申请，已出库单据由总部作废；调拨生成的凭证统一走调拨单处理
+     * 调拨生成的凭证统一走调拨单处理
      *
-     * @param id      出库单ID
-     * @param storeId 门店ID，门店端非空时校验单据归属
+     * @param id 出库单ID
      */
-    void cancel(Long id, Long storeId);
+    void cancel(Long id);
 
     /**
-     * 凭证文件归属校验：文件必须登记在本门店该张出库单的凭证里，避免按文件ID枚举他单或他店凭证
+     * 凭证文件归属校验：文件必须登记在本店该张出库单的凭证里，避免按文件ID枚举他单凭证
      *
      * @param orderId 出库单ID
      * @param fileId  文件ID
-     * @param storeId 门店ID
      * @return 是否允许预览
      */
-    boolean canAccessEvidence(Long orderId, Long fileId, Long storeId);
+    boolean canAccessEvidence(Long orderId, Long fileId);
 }

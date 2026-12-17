@@ -20,8 +20,8 @@
           <el-tag v-if="orderDetail.deliveryMode === 1" :icon="OfficeBuilding" type="primary" size="small">集采集配</el-tag>
           <el-tag v-else :icon="Van" type="warning" size="small">直配</el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="总金额">
-          <span class="amount">¥{{ orderDetail.totalAmount?.toLocaleString(undefined, { minimumFractionDigits: 2 }) || '0.00' }}</span>
+        <el-descriptions-item v-if="canViewCost" label="总金额">
+          <span class="amount">{{ formatMoney(orderDetail.totalAmount) }}</span>
         </el-descriptions-item>
         <el-descriptions-item label="创建时间">
           {{ orderDetail.createTime }}
@@ -67,10 +67,10 @@
           <template #default="{ row }">{{ getDictLabel('product_unit', row.unit) }}</template>
         </el-table-column>
         <el-table-column prop="quantity" label="数量" width="90" align="right" />
-        <el-table-column prop="unitPrice" label="单价(元)" width="110" align="right">
+        <el-table-column v-if="canViewCost" prop="unitPrice" label="单价(元)" width="110" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.unitPrice) }}</template>
         </el-table-column>
-        <el-table-column prop="subtotal" label="小计(元)" width="120" align="right">
+        <el-table-column v-if="canViewCost" prop="subtotal" label="小计(元)" width="120" align="right">
           <template #default="{ row }">{{ formatMoney(row.subtotal) }}</template>
         </el-table-column>
       </el-table>
@@ -167,8 +167,10 @@ import { ElMessage } from 'element-plus'
 import { useDict } from '@/utils/dict'
 import { formatMoney, formatUnitPrice } from '@/utils/format'
 import { PURCHASE_ORDER_STATUS_TAGS, getStatusTagType, type StatusTagType } from '@/utils/status'
+import { useCostView } from '@/utils/useCostView'
 
 const { getDictLabel } = useDict()
+const { canViewCost } = useCostView()
 
 /** 采购单商品明细行（详情接口返回，含门店维度的拣货/收货状态） */
 interface OrderItemLine {

@@ -46,7 +46,7 @@ public class SaleOrder extends BaseEntity {
     private LocalDateTime saleTime;
 
     /**
-     * 来源：manual-总部代登记 store-门店登记 import-外部导入
+     * 来源：manual-后台代登记 store-门店登记 import-外部导入
      */
     @TableField("source_type")
     private String sourceType;

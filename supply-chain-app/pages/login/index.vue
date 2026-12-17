@@ -61,6 +61,9 @@
 	} from 'vue'
 	import authApi from '@/utils/auth.js'
 	import {
+		setUserInfo
+	} from '@/utils/session.js'
+	import {
 		loadAllDict
 	} from '@/utils/dict.js'
 	import { onShow } from '@dcloudio/uni-app'
@@ -131,17 +134,19 @@
 		loginPromise.then(async (res) => {
 			uni.hideLoading()
 			uni.setStorageSync('token', res.token)
-			uni.setStorageSync('userInfo', {
+			setUserInfo({
 				username: loginForm.value.username,
 				role: loginForm.value.userType,
 				supplierId: res.supplier?.id || null,
 				supplierName: res.supplierName || res.supplier?.supplierName || '',
-				storeId: res.store?.id || null,
-				storeName: res.store?.storeName || '',
 				userId: res.user?.id || null,
-				realName: res.user?.realName || '',
-				permissions: res.permissions || []
+				realName: res.user?.realName || ''
 			})
+
+			// 权限码与门店名走实时接口，登录后取一次写回快照
+			if (loginForm.value.userType !== 'supplier') {
+				await authApi.refreshStaffContext()
+			}
 
 			// 加载字典数据
 			try {
@@ -153,21 +158,6 @@
 			} catch (error) {
 				uni.hideLoading()
 				console.error('[登录] 字典加载失败，但不影响登录', error)
-			}
-
-			// 管理员重置密码后首次登录，必须先完成改密
-			if (loginForm.value.userType === 'supplier' && res.needChangePassword) {
-				uni.showToast({
-					title: '请先修改初始密码',
-					icon: 'none',
-					duration: 1500
-				})
-				setTimeout(() => {
-					uni.reLaunch({
-						url: '/pages/supplier/profile/change-password'
-					})
-				}, 1500)
-				return
 			}
 
 			uni.showToast({

@@ -22,7 +22,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理后台 - 销售退货 Controller
+ * 销售退货 Controller
+ * 管理后台与门店小程序共用：按原销售单登记退货、作废退货单
  *
  * @author supply-chain
  * @since 2026-11-29
@@ -46,7 +47,7 @@ public class SaleReturnAdminController {
     @GetMapping("/{id}")
     @Operation(summary = "销售退货详情")
     public Result<SaleReturnDTO> detail(@PathVariable Long id) {
-        return Result.success(saleReturnService.detail(id, null));
+        return Result.success(saleReturnService.detail(id));
     }
 
     @PostMapping("/create")
@@ -54,7 +55,7 @@ public class SaleReturnAdminController {
     @Operation(summary = "登记销售退货，按原销售明细冲减")
     @OperationLog(module = "销售退货", operationType = "新增", description = "登记销售退货")
     public Result<Long> create(@RequestBody SaleReturnSaveVO saveVO) {
-        return Result.success(saleReturnService.create(saveVO, null));
+        return Result.success(saleReturnService.create(saveVO));
     }
 
     @PostMapping("/{id}/cancel")
@@ -62,7 +63,7 @@ public class SaleReturnAdminController {
     @Operation(summary = "作废销售退货单并回滚库存")
     @OperationLog(module = "销售退货", operationType = "作废", description = "作废销售退货单，ID: #{#id}")
     public Result<Void> cancel(@PathVariable Long id) {
-        saleReturnService.cancel(id, null);
+        saleReturnService.cancel(id);
         return Result.success();
     }
 }

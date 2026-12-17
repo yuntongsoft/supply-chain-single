@@ -64,7 +64,7 @@
         </el-table-column>
         <el-table-column prop="supplierName" label="供应商" min-width="150" show-overflow-tooltip />
         <!-- 明细单位不统一（斤/箱/罐），跨行数量合计没有可比性，列表只给金额 -->
-        <el-table-column label="出库金额(元)" min-width="120" align="right">
+        <el-table-column v-if="canViewCost" label="出库金额(元)" min-width="120" align="right">
           <template #default="{ row }">{{ formatMoney(row.totalAmount) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="100" align="center">
@@ -151,7 +151,7 @@
                 <el-table-column label="采购数量" width="100" align="right">
                   <template #default="{ row }">{{ formatQty(row.quantity) }}</template>
                 </el-table-column>
-                <el-table-column label="采购单价(元)" width="110" align="right">
+                <el-table-column v-if="canViewCost" label="采购单价(元)" width="110" align="right">
                   <template #default="{ row }">{{ formatUnitPrice(row.unitPrice) }}</template>
                 </el-table-column>
                 <el-table-column label="退货数量" width="130" align="center">
@@ -193,7 +193,7 @@
                   <el-input-number v-model="row.outboundQty" :min="0" :precision="2" :controls="false" size="small" style="width: 96px" />
                 </template>
               </el-table-column>
-              <el-table-column label="单价(元)" width="120" align="center">
+              <el-table-column v-if="canViewCost" label="单价(元)" width="120" align="center">
                 <template #default="{ row }">
                   <el-input-number v-model="row.unitPrice" :min="0" :precision="4" :controls="false" size="small" style="width: 96px" />
                 </template>
@@ -279,7 +279,7 @@
         <el-descriptions-item label="来源单号">{{ current.sourceNo || '-' }}</el-descriptions-item>
         <el-descriptions-item label="供应商">{{ current.supplierName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="明细项数">{{ current.items?.length ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="出库金额">{{ formatMoney(current.totalAmount) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="出库金额">{{ formatMoney(current.totalAmount) }}</el-descriptions-item>
         <el-descriptions-item label="出库时间">{{ formatDateTimeMinute(current.outboundTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="登记时间">{{ formatDateTimeMinute(current.createTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="登记人">{{ current.operatorName || '-' }}</el-descriptions-item>
@@ -322,10 +322,10 @@
         <el-table-column label="出库数量" width="100" align="right">
           <template #default="{ row }">{{ formatQty(row.outboundQty) }}</template>
         </el-table-column>
-        <el-table-column label="单价(元)" width="100" align="right">
+        <el-table-column v-if="canViewCost" label="单价(元)" width="100" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.unitPrice) }}</template>
         </el-table-column>
-        <el-table-column label="金额(元)" width="110" align="right">
+        <el-table-column v-if="canViewCost" label="金额(元)" width="110" align="right">
           <template #default="{ row }">{{ formatMoney(row.amount) }}</template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
@@ -353,7 +353,7 @@
  * 出库单页：后台代登记报损/领用/其他/退供出库，并审核门店发起的申请。
  * 审核通过与库存扣减同事务，数量不足由后端整笔拦截，本页不做库存预校验；
  * 待审核单据作废只改状态，已出库单据作废按明细反向加回库存。
- * 数据来源：wmsApi.getOutboundList / getOutboundDetail / createOutbound / auditOutbound / cancelOutbound。
+ * 数据来源：wmsApi.getOutboundList / getOutboundDetail / createOutbound / auditOutbound / cancelOutbound / getOutboundPreviewUrl。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -368,6 +368,7 @@ import { formatDateTimeMinute } from '@/utils/date'
 import { formatMoney, formatQty, formatUnitPrice } from '@/utils/format'
 import { useDict } from '@/utils/dict'
 import { WMS_OUTBOUND_STATUS_TAGS, getStatusTagType } from '@/utils/status'
+import { useCostView } from '@/utils/useCostView'
 
 interface OutboundItem {
   id?: number
@@ -447,6 +448,7 @@ const PURCHASE_RETURN_TYPE = '1'
 
 const route = useRoute()
 const { getDictLabel, getDictItems, getBuiltinDictItems } = useDict()
+const { canViewCost } = useCostView()
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -753,16 +755,16 @@ const showDetail = async (row: OutboundOrder) => {
     const res = await wmsApi.getOutboundDetail(row.id) as OutboundOrder
     Object.assign(current, res)
     evidenceImageUrls.value = []
-    await parseEvidenceImages(res.evidenceImages)
+    await parseEvidenceImages(res.id, res.evidenceImages)
     detailVisible.value = true
   } catch {
     // 错误提示由 request 拦截器统一弹出
   }
 }
 
-/** 凭证字段存的是文件 ID 的 JSON 数组，逐个换取预览地址 */
-const parseEvidenceImages = async (raw?: string) => {
-  if (!raw) return
+/** 凭证字段存的是文件 ID 的 JSON 数组，逐个换取预览地址；取址要带单据，只放开挂在本单凭证里的文件 */
+const parseEvidenceImages = async (orderId?: number, raw?: string) => {
+  if (!orderId || !raw) return
   let ids: unknown
   try {
     ids = JSON.parse(raw)
@@ -772,7 +774,7 @@ const parseEvidenceImages = async (raw?: string) => {
   if (!Array.isArray(ids)) return
   const urls = await Promise.all((ids as number[]).map(async (id) => {
     try {
-      const res = await fileApi.getFilePreviewUrl(Number(id))
+      const res = await wmsApi.getOutboundPreviewUrl(orderId, Number(id))
       return (res as unknown as string) || ''
     } catch {
       return ''

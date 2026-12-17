@@ -4,13 +4,14 @@ import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.router.SaRouter;
 import cn.dev33.satoken.stp.StpUtil;
+import com.supplychain.common.util.LoginUserUtil;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Sa-Token 权限认证配置
- * 注册路由拦截器，定义需要登录认证的接口路径，并按接口前缀校验账号来源
+ * 注册路由拦截器，定义需要登录认证的接口路径，并按前缀校验账号类型（loginId 命名空间）
  *
  * @author supply-chain
  * @since 2026-05-07
@@ -23,8 +24,6 @@ public class SaTokenConfig implements WebMvcConfigurer {
      */
     private static final String[] PUBLIC_PATHS = {
             "/api/admin/auth/login",
-            "/api/store/auth/login",
-            "/api/store/auth/logout",
             "/api/supplier/auth/login",
             "/api/supplier/auth/logout",
             "/api/admin/file/file/preview/**",
@@ -51,23 +50,28 @@ public class SaTokenConfig implements WebMvcConfigurer {
                             .notMatch("/api/admin/auth/login", "/api/admin/dict/all",
                                     "/api/admin/file/preview/**", "/api/admin/file/file/preview/**",
                                     "/api/admin/file/download/**")
-                            .check(r -> requireSource("admin"));
-                    SaRouter.match("/api/store/**")
-                            .notMatch("/api/store/auth/login", "/api/store/auth/logout")
-                            .check(r -> requireSource("store"));
+                            .check(SaTokenConfig::requireStaff);
                     SaRouter.match("/api/supplier/**")
                             .notMatch("/api/supplier/auth/login", "/api/supplier/auth/logout")
-                            .check(r -> requireSource("supplier"));
+                            .check(SaTokenConfig::requireSupplier);
                 }))
                 .addPathPatterns("/**");
     }
 
     /**
-     * 校验当前登录账号的来源与接口前缀一致，避免门店/供应商 Token 调用管理端接口
+     * 管理后台与小程序员工端都落在 sys_user 上，同一份会话两端通用，能做什么由权限码决定
      */
-    private void requireSource(String expected) {
-        Object source = StpUtil.getTokenSession().get("source");
-        if (!expected.equals(source)) {
+    private static void requireStaff() {
+        if (!LoginUserUtil.isStaffAccount()) {
+            throw new NotPermissionException("当前账号无权访问该接口");
+        }
+    }
+
+    /**
+     * 供应商端只认 supplier_account 会话，员工 Token 调不动
+     */
+    private static void requireSupplier() {
+        if (!LoginUserUtil.isSupplierAccount()) {
             throw new NotPermissionException("当前账号无权访问该接口");
         }
     }

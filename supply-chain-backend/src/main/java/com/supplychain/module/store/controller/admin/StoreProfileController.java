@@ -31,8 +31,11 @@ public class StoreProfileController {
 
     private final StoreService storeService;
 
+    /**
+     * 单店版这就是「我的门店」，任何登录员工都可读，小程序首页与「我的」都靠它显示门店名；
+     * 保存资料仍要 store:profile:edit
+     */
     @GetMapping("/profile")
-    @SaCheckPermission("store:profile:view")
     @Operation(summary = "读取门店资料")
     public Result<StoreProfileDTO> profile() {
         return Result.success(storeService.getProfile());

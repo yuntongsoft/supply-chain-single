@@ -13,9 +13,10 @@
             <text class="label">供应商：</text>
             <text class="value">{{ orderInfo.supplierName }}</text>
           </view>
-          <view class="info-row">
+          <!-- 订单金额是成本口径，缺 wmsCost:view 时后端不下发，整行隐藏而不是报 0.00 -->
+          <view class="info-row" v-if="orderInfo.totalAmount !== null && orderInfo.totalAmount !== undefined">
             <text class="label">订单金额：</text>
-            <text class="value amount">¥{{ Number(orderInfo.totalAmount || 0).toFixed(2) }}</text>
+            <text class="value amount">¥{{ Number(orderInfo.totalAmount).toFixed(2) }}</text>
           </view>
         </view>
       </view>
@@ -86,7 +87,7 @@
 import { ref, reactive, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ScIcon from '../../../components/ScIcon.vue'
-import { getPurchaseOrderDetail, submitAbnormal, uploadAbnormalImage } from '@/utils/store-api.js'
+import { getPurchaseOrderDetail, submitAbnormal, uploadImage } from '@/utils/store-api.js'
 
 const orderId = ref(null)
 const orderInfo = ref({})
@@ -136,7 +137,7 @@ const chooseImage = async () => {
         try {
           uni.showLoading({ title: '上传中...', mask: true })
 
-          const result = await uploadAbnormalImage(filePath)
+          const result = await uploadImage(filePath)
 
           // 上传成功，保存本地预览路径和文件ID
           imageList.value.push(filePath)

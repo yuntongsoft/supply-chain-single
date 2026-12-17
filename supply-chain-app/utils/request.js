@@ -1,3 +1,5 @@
+import { clearSession } from './session'
+
 // 后端服务地址：生产构建必须通过 VITE_API_BASE_URL 注入，仅开发环境回退到本机联调地址
 const devFallbackBaseUrl = import.meta.env.DEV ? 'http://192.168.3.10:8081' : ''
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || devFallbackBaseUrl).replace(/\/+$/, '')
@@ -43,13 +45,12 @@ const buildQueryString = (params) => {
 }
 
 // 区分「未登录（401）」与「无权限（403）」，避免无权限时被清空登录态踢回登录页
-// 401：登录态失效 → 清 token + 提示 + reLaunch 登录页（并发请求只处理一次）
+// 401：登录态失效 → 清场 + 提示 + reLaunch 登录页（并发请求只处理一次）
 let redirectingToLogin = false
 const handleUnauthorized = () => {
   if (redirectingToLogin) return
   redirectingToLogin = true
-  uni.removeStorageSync('token')
-  uni.removeStorageSync('userInfo')
+  clearSession()
   uni.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
   setTimeout(() => {
     uni.reLaunch({
@@ -60,7 +61,10 @@ const handleUnauthorized = () => {
 }
 
 // 403：当前角色无该接口权限 → 只提示后端 msg 并返回上一页，绝不清 token
-const handleForbidden = (msg) => {
+// silent 用于后台补数据（如切回前台刷新权限快照）：这类请求失败只落 reject，
+// 弹提示并把用户从当前页退走等于把「没权限刷新」变成「页面打不开」
+const handleForbidden = (msg, silent) => {
+  if (silent) return
   uni.showToast({ title: msg || '当前登录身份无权访问该接口', icon: 'none' })
   setTimeout(() => {
     const pages = getCurrentPages()
@@ -122,13 +126,15 @@ const request = (options) => {
             reject(res.data)
           } else if (code === 403) {
             // 无权限：不清 token，提示后退回上一页
-            handleForbidden(res.data && res.data.msg)
+            handleForbidden(res.data && res.data.msg, options.silent)
             reject(res.data)
           } else {
-            uni.showToast({
-              title: res.data.msg || '请求失败',
-              icon: 'none'
-            })
+            if (!options.silent) {
+              uni.showToast({
+                title: res.data.msg || '请求失败',
+                icon: 'none'
+              })
+            }
             reject(res.data)
           }
         } else if (res.statusCode === 401) {
@@ -137,22 +143,26 @@ const request = (options) => {
           reject(res.data)
         } else if (res.statusCode === 403) {
           // HTTP 403：权限不足，不清 token
-          handleForbidden(res.data && res.data.msg)
+          handleForbidden(res.data && res.data.msg, options.silent)
           reject(res.data)
         } else {
-          uni.showToast({
-            title: res.data?.msg || '网络错误',
-            icon: 'none'
-          })
+          if (!options.silent) {
+            uni.showToast({
+              title: res.data?.msg || '网络错误',
+              icon: 'none'
+            })
+          }
           // HTTP 异常也带 code 抛出，页面 catch 以 e.code 守卫去重，避免重复 toast
           reject(Object.assign({}, res.data || {}, { code: code || res.statusCode }))
         }
       },
       fail: (err) => {
-        uni.showToast({
-          title: '网络请求失败',
-          icon: 'none'
-        })
+        if (!options.silent) {
+          uni.showToast({
+            title: '网络请求失败',
+            icon: 'none'
+          })
+        }
         // 网络异常统一标记 code，页面 catch 以 e.code 守卫去重
         reject({ code: 'NETWORK', msg: '网络请求失败', raw: err })
       }

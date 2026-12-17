@@ -1,6 +1,8 @@
 package com.supplychain.module.purchase.support;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.util.CostVisibilityUtil;
 import com.supplychain.module.purchase.dto.PurchaseOrderAdminDTO;
 import com.supplychain.module.purchase.dto.PurchaseOrderItemAdminDTO;
 import com.supplychain.module.purchase.entity.PurchaseOrder;
@@ -26,10 +28,12 @@ public class PurchaseOrderConverter {
 
     /**
      * 构建采购单查询条件
+     *
+     * @param activeOnly 只取进入履约链路的单据，排除待审核、已驳回与已作废
      */
     public LambdaQueryWrapper<PurchaseOrder> buildPurchaseOrderWrapper(String status, String statuses, String keyword,
                                                                        String createTimeStart, String createTimeEnd,
-                                                                       Long supplierId) {
+                                                                       Long supplierId, boolean activeOnly) {
         List<String> statusList = statuses == null || statuses.isBlank()
                 ? Collections.emptyList()
                 : Arrays.stream(statuses.split(","))
@@ -39,6 +43,8 @@ public class PurchaseOrderConverter {
         return new LambdaQueryWrapper<PurchaseOrder>()
                 .eq(status != null && !status.isEmpty(), PurchaseOrder::getStatus, status)
                 .in(!statusList.isEmpty(), PurchaseOrder::getStatus, statusList)
+                .notIn(activeOnly && statusList.isEmpty() && (status == null || status.isEmpty()),
+                        PurchaseOrder::getStatus, StatusEnum.PurchaseOrderStatus.INACTIVE_VALUES)
                 .eq(supplierId != null, PurchaseOrder::getSupplierId, supplierId)
                 .like(keyword != null && !keyword.isEmpty(), PurchaseOrder::getOrderNo, keyword)
                 .ge(createTimeStart != null && !createTimeStart.isEmpty(), PurchaseOrder::getCreateTime, createTimeStart)
@@ -47,11 +53,13 @@ public class PurchaseOrderConverter {
     }
 
     /**
-     * 转换为管理端DTO
+     * 转换为共用 DTO：明细摘要由明细现算，进价口径字段在无成本权限时整片抹掉，
+     * 三个读取出口（列表、详情、履约看板）因此不会各说一套
      */
     public PurchaseOrderAdminDTO convertToAdminDTO(PurchaseOrder order, List<PurchaseOrderItem> items) {
+        boolean costVisible = CostVisibilityUtil.costVisible();
         List<PurchaseOrderItemAdminDTO> itemDTOs = items.stream()
-                .map(this::convertToItemAdminDTO)
+                .map(item -> convertToItemAdminDTO(item, costVisible))
                 .collect(Collectors.toList());
 
         return PurchaseOrderAdminDTO.builder()
@@ -61,24 +69,43 @@ public class PurchaseOrderConverter {
                 .quoteId(order.getQuoteId())
                 .supplierId(order.getSupplierId())
                 .supplierName(order.getSupplierName())
-                .totalAmount(order.getTotalAmount())
+                .totalAmount(costVisible ? order.getTotalAmount() : null)
                 .status(order.getStatus())
-                .createTime(order.getCreateTime() != null ? order.getCreateTime() : LocalDateTime.now()) // NPE保护
-                .updateTime(order.getUpdateTime() != null ? order.getUpdateTime() : LocalDateTime.now()) // NPE保护
+                .createTime(order.getCreateTime() != null ? order.getCreateTime() : LocalDateTime.now())
+                .updateTime(order.getUpdateTime() != null ? order.getUpdateTime() : LocalDateTime.now())
                 .remark(order.getRemark())
                 .deliveryTime(order.getDeliveryTime())
                 .operatorName(order.getOperatorName())
                 .auditName(order.getAuditName())
                 .auditTime(order.getAuditTime())
                 .auditRemark(order.getAuditRemark())
+                .deliveryMode(order.getDeliveryMode())
+                .itemCount(items.size())
+                .productSummary(summarize(items))
                 .items(itemDTOs)
                 .build();
     }
 
     /**
-     * 转换采购单明细为DTO
+     * 摘要取前三件商品名，超过三件时补「等」
      */
-    public PurchaseOrderItemAdminDTO convertToItemAdminDTO(PurchaseOrderItem item) {
+    private String summarize(List<PurchaseOrderItem> items) {
+        if (items.isEmpty()) {
+            return "";
+        }
+        String summary = items.stream()
+                .map(PurchaseOrderItem::getProductName)
+                .filter(name -> name != null && !name.isEmpty())
+                .distinct()
+                .limit(3)
+                .collect(Collectors.joining("、"));
+        return items.size() > 3 ? summary + " 等" : summary;
+    }
+
+    /**
+     * 转换采购单明细为DTO，无成本权限时不下发单价与小计
+     */
+    public PurchaseOrderItemAdminDTO convertToItemAdminDTO(PurchaseOrderItem item, boolean costVisible) {
         return PurchaseOrderItemAdminDTO.builder()
                 .id(item.getId())
                 .orderId(item.getOrderId())
@@ -91,8 +118,8 @@ public class PurchaseOrderConverter {
                 .specification(item.getSpecification())
                 .unit(item.getUnit())
                 .quantity(item.getQuantity())
-                .unitPrice(item.getUnitPrice())
-                .subtotal(item.getSubtotal())
+                .unitPrice(costVisible ? item.getUnitPrice() : null)
+                .subtotal(costVisible ? item.getSubtotal() : null)
                 .pickingStatus(item.getPickingStatus())
                 .build();
     }

@@ -18,26 +18,24 @@ import com.supplychain.module.wms.vo.WmsInventoryLogQueryVO;
 public interface WmsInventoryService {
 
     /**
-     * 分页查询库存
+     * 分页查询库存，单店版恒定按配置门店过滤
      *
      * @param param   分页参数
-     * @param storeId 门店ID，为空表示全部门店（管理端）
      * @param keyword 商品名称或编码模糊词
      * @param batchNo 批次号模糊词，为空不过滤
      * @return 库存分页结果
      */
-    PageResult<WmsInventoryDTO> pageInventory(PageParam param, Long storeId, String keyword, String batchNo);
+    PageResult<WmsInventoryDTO> pageInventory(PageParam param, String keyword, String batchNo);
 
     /**
      * 库存汇总统计
      *
-     * @param storeId 门店ID，为空表示全部门店（管理端）
-     * @return 在库种类数与数量合计
+     * @return 在库商品种类数
      */
-    WmsInventorySummaryDTO summary(Long storeId);
+    WmsInventorySummaryDTO summary();
 
     /**
-     * 分页查询库存流水
+     * 分页查询库存流水，单店版恒定按配置门店过滤
      *
      * @param param 分页参数
      * @param query 过滤条件

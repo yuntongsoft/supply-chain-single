@@ -14,7 +14,7 @@ import com.supplychain.module.wms.vo.WmsInboundQueryVO;
 public interface WmsInboundService {
 
     /**
-     * 分页查询入库单
+     * 分页查询入库单，单店版恒定按配置门店过滤
      *
      * @param param 分页参数
      * @param query 过滤条件
@@ -26,10 +26,9 @@ public interface WmsInboundService {
      * 入库单详情
      *
      * @param id 入库单ID
-     * @param storeId 门店ID，非空时校验单据归属，防止门店越权查看他店入库单
      * @return 入库单及明细
      */
-    WmsInboundOrderDTO detail(Long id, Long storeId);
+    WmsInboundOrderDTO detail(Long id);
 
     /**
      * 作废已入库的入库单，按合格入库数量写「入库作废回滚」流水；

@@ -298,7 +298,7 @@ class PayableLedgerServiceImplTest {
         entry.setSourceType("receiving_item");
         entry.setSourceId(7101L);
         entry.setSourceNo("PO2026120001");
-        entry.setOperatorName("总部管理员");
+        entry.setOperatorName("后台管理员");
         entry.setRemark("收货入账");
         return entry;
     }

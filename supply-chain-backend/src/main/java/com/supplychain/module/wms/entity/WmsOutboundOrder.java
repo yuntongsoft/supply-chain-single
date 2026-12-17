@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 
 /**
  * 出库单实体类，对应 wms_outbound_order 表
- * 出库为资产流出，单据经总部审核后才会扣减库存，审核动作以带状态条件的更新收口
+ * 出库为资产流出，单据经后台审核后才会扣减库存，审核动作以带状态条件的更新收口
  *
  * @author supply-chain
  * @since 2026-11-19
@@ -47,7 +47,7 @@ public class WmsOutboundOrder extends BaseEntity {
     private String outboundType;
 
     /**
-     * 来源单据类型：manual-总部代登记 store_submit-门店发起
+     * 来源单据类型：manual-后台代登记 store_submit-门店发起
      */
     @TableField("source_type")
     private String sourceType;

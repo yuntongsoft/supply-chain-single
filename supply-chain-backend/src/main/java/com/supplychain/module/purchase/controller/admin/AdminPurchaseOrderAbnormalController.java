@@ -6,9 +6,10 @@ import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.dto.Result;
 import com.supplychain.module.purchase.dto.PurchaseOrderAbnormalDTO;
+import com.supplychain.module.purchase.dto.PurchaseOrderAbnormalStatisticsDTO;
 import com.supplychain.module.purchase.service.PurchaseOrderAbnormalService;
+import com.supplychain.module.purchase.vo.AbnormalSubmitVO;
 import com.supplychain.module.purchase.vo.AdminAbnormalHandleVO;
-import com.supplychain.module.purchase.vo.StoreAbnormalSubmitVO;
 import com.supplychain.module.purchase.vo.SupplierAbnormalResponseVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,12 +39,22 @@ public class AdminPurchaseOrderAbnormalController {
      */
     private final PurchaseOrderAbnormalService abnormalService;
 
+    @PostMapping("/submit/{orderId}")
+    @SaCheckPermission("purchaseOrder:abnormal:submit")
+    @Operation(summary = "门店提报异常")
+    @OperationLog(module = "异常管理", operationType = "新增", description = "门店提报异常，订单ID: #{#orderId}")
+    public Result<Void> submit(@PathVariable Long orderId,
+                               @Valid @RequestBody AbnormalSubmitVO vo) {
+        abnormalService.submitAbnormal(orderId, vo);
+        return Result.success();
+    }
+
     @PostMapping("/mark/{orderId}")
     @SaCheckPermission("purchaseOrder:abnormal:handle")
     @Operation(summary = "管理员标记异常（通知门店+供应商）")
     @OperationLog(module = "异常管理", operationType = "异常标记", description = "管理员标记异常，订单ID: #{#orderId}")
     public Result<Void> adminMarkAbnormal(@PathVariable Long orderId,
-                                          @Valid @RequestBody StoreAbnormalSubmitVO vo) {
+                                          @Valid @RequestBody AbnormalSubmitVO vo) {
         abnormalService.adminMarkAbnormal(orderId, vo);
         return Result.success();
     }
@@ -72,8 +83,9 @@ public class AdminPurchaseOrderAbnormalController {
     @Operation(summary = "异常列表分页查询")
     public Result<PageResult<PurchaseOrderAbnormalDTO>> page(@Valid PageParam param,
                                                              @RequestParam(required = false) Integer abnormalStatus,
+                                                             @RequestParam(required = false) Integer statusBucket,
                                                              @RequestParam(required = false) String keyword) {
-        return Result.success(abnormalService.page(param, abnormalStatus, keyword));
+        return Result.success(abnormalService.page(param, abnormalStatus, statusBucket, keyword));
     }
 
     @GetMapping("/{id}")
@@ -90,8 +102,8 @@ public class AdminPurchaseOrderAbnormalController {
 
     @GetMapping("/statistics")
     @Operation(summary = "获取异常统计数据")
-    public Result<Object> statistics() {
-        return Result.success(abnormalService.getAdminStats());
+    public Result<PurchaseOrderAbnormalStatisticsDTO> statistics() {
+        return Result.success(abnormalService.getStatistics());
     }
 
     @PostMapping("/supplier/respond/{abnormalId}")

@@ -5,16 +5,16 @@ import com.supplychain.common.annotation.OperationLog;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.dto.Result;
-import com.supplychain.common.exception.BusinessException;
 import com.supplychain.module.purchase.dto.AggregateProductDTO;
-import com.supplychain.module.purchase.vo.PurchaseRequestBatchReviewVO;
-import com.supplychain.module.purchase.vo.PurchaseRequestQueryVO;
-import com.supplychain.module.purchase.vo.PurchaseRequestReviewVO;
-import com.supplychain.module.purchase.vo.ImportAggregateResultVO;
+import com.supplychain.module.purchase.dto.PurchaseRequestDetailDTO;
 import com.supplychain.module.purchase.entity.DemandAggregateItem;
-import com.supplychain.module.purchase.entity.PurchaseRequest;
 import com.supplychain.module.purchase.entity.PurchaseRequestReviewLog;
 import com.supplychain.module.purchase.service.PurchaseRequestService;
+import com.supplychain.module.purchase.vo.ImportAggregateResultVO;
+import com.supplychain.module.purchase.vo.PurchaseRequestBatchReviewVO;
+import com.supplychain.module.purchase.vo.PurchaseRequestCreateVO;
+import com.supplychain.module.purchase.vo.PurchaseRequestQueryVO;
+import com.supplychain.module.purchase.vo.PurchaseRequestReviewVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,7 +26,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 /**
- * 要货单审核管理 Controller
+ * 要货单 Controller：管理后台与小程序共用同一套读写，
+ * 门店与后台看到的是同一份列表与详情，差别只在角色权限
  *
  * @author supply-chain
  * @since 2026-07-01
@@ -35,40 +36,55 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/admin/purchase-request")
 @SaCheckPermission("purchaseRequest:view")
-@Tag(name = "要货单审核管理")
+@Tag(name = "要货单管理")
 @RequiredArgsConstructor
 public class PurchaseRequestController {
 
     /**
-     * 要货单服务，负责审核、详情查询、需求汇总与导入
+     * 要货单服务，负责建单、撤回、审核、详情查询、需求汇总与导入
      */
     private final PurchaseRequestService purchaseRequestService;
 
-    @GetMapping("/pending")
-    @Operation(summary = "待审要货单列表")
-    public Result<PageResult<PurchaseRequest>> pending(@Valid PageParam param,
-                                                       @ModelAttribute PurchaseRequestQueryVO queryVO) {
-        log.info("[待审要货单列表查询] 开始查询，参数: pageNum={}, pageSize={}, queryVO={}",
-                param.getPageNum(), param.getPageSize(), queryVO);
-        
-        PageResult<PurchaseRequest> result = purchaseRequestService.page(param, queryVO);
-        
-        log.info("[待审要货单列表查询] 查询完成，总数: {}, 当前页记录数: {}", result.getTotal(), result.getRecords().size());
-        return Result.success(result);
+    @GetMapping("/list")
+    @Operation(summary = "要货单列表")
+    public Result<PageResult<PurchaseRequestDetailDTO>> list(@Valid PageParam param,
+                                                            @ModelAttribute PurchaseRequestQueryVO queryVO) {
+        return Result.success(purchaseRequestService.page(param, queryVO));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "要货单详情")
-    public Result<PurchaseRequest> detail(@PathVariable Long id) {
-        log.info("[要货单详情查询] 开始查询，ID: {}", id);
-        
-        PurchaseRequest request = purchaseRequestService.getById(id);
-        if (request == null) {
-            throw new BusinessException("PURCHASE_REQUEST_NOT_FOUND", "要货单不存在");
-        }
-        
-        log.info("[要货单详情查询] 查询完成，要货单号: {}", request.getRequestNo());
-        return Result.success(request);
+    public Result<PurchaseRequestDetailDTO> detail(@PathVariable Long id) {
+        return Result.success(purchaseRequestService.detail(id));
+    }
+
+    @PostMapping("/create")
+    @SaCheckPermission("purchaseRequest:create")
+    @Operation(summary = "新建要货单")
+    @OperationLog(module = "要货单", operationType = "新增", description = "新建要货单 #{#vo.items?.size()} 条明细")
+    public Result<Void> create(@Valid @RequestBody PurchaseRequestCreateVO vo) {
+        purchaseRequestService.create(vo);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/withdraw")
+    @SaCheckPermission("purchaseRequest:withdraw")
+    @Operation(summary = "撤回待审核要货单")
+    @OperationLog(module = "要货单", operationType = "撤回", description = "撤回要货单 #{#id}")
+    public Result<Void> withdraw(@PathVariable Long id) {
+        purchaseRequestService.withdraw(id);
+        return Result.success();
+    }
+
+    /**
+     * 确认已读驳回提醒：只清零首页待办，不推进单据状态，因此沿用查看权限而非单独的动作码
+     */
+    @PostMapping("/{id}/reject-ack")
+    @SaCheckPermission("purchaseRequest:view")
+    @Operation(summary = "确认已读驳回提醒")
+    public Result<Void> rejectAck(@PathVariable Long id) {
+        purchaseRequestService.ackRejected(id);
+        return Result.success();
     }
 
     @PostMapping("/review")
@@ -82,7 +98,7 @@ public class PurchaseRequestController {
         String rejectReason = params.getRemark() == null ? "" : params.getRemark();
 
         purchaseRequestService.review(params.getId(), result, rejectReason);
-        
+
         log.info("[要货单单条审核] 处理完成，ID: {}, 结果: {}", params.getId(), result);
         return Result.success();
     }
@@ -98,7 +114,7 @@ public class PurchaseRequestController {
         String rejectReason = params.getRemark() == null ? "" : params.getRemark();
 
         purchaseRequestService.batchReview(params.getIds(), result, rejectReason);
-        
+
         log.info("[要货单批量审核] 处理完成，数量: {}, 结果: {}", params.getIds().size(), result);
         return Result.success();
     }
@@ -109,9 +125,9 @@ public class PurchaseRequestController {
     @OperationLog(module = "要货审核", operationType = "需求汇总", description = "智能需求汇总")
     public Result<List<DemandAggregateItem>> aggregate() {
         log.info("[智能需求汇总] 开始查询");
-        
+
         List<DemandAggregateItem> items = purchaseRequestService.getAggregate();
-        
+
         log.info("[智能需求汇总] 查询完成，商品种类数: {}", items.size());
         return Result.success(items);
     }
@@ -123,15 +139,15 @@ public class PurchaseRequestController {
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(required = false) String productName,
             @RequestParam(required = false) String inquiryStatus) {
-        log.info("[需求汇总商品列表查询] 开始查询，页码: {}, 每页数量: {}, 商品名称: {}, 询价状态: {}", 
+        log.info("[需求汇总商品列表查询] 开始查询，页码: {}, 每页数量: {}, 商品名称: {}, 询价状态: {}",
                 pageNum, pageSize, productName, inquiryStatus);
-        
+
         PageParam param = new PageParam();
         param.setPageNum(pageNum);
         param.setPageSize(pageSize);
-        
+
         PageResult<AggregateProductDTO> result = purchaseRequestService.getAggregateProductList(param, productName, inquiryStatus);
-        
+
         log.info("[需求汇总商品列表查询] 查询完成，商品数: {}", result.getTotal());
         return Result.success(result);
     }
@@ -151,9 +167,9 @@ public class PurchaseRequestController {
     @Operation(summary = "审核日志")
     public Result<List<PurchaseRequestReviewLog>> reviewLog(@RequestParam(required = false) Long requestId) {
         log.info("[审核日志查询] 开始查询，要货单ID: {}", requestId);
-        
+
         List<PurchaseRequestReviewLog> logs = purchaseRequestService.getReviewLogs(requestId);
-        
+
         log.info("[审核日志查询] 查询完成，日志数: {}", logs.size());
         return Result.success(logs);
     }

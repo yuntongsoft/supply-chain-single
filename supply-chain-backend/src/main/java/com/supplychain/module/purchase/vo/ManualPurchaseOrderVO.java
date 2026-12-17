@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 总部直接采购建单入参：不经询价，按已审核要货单带出的需求直接建单，提交后落在待审核；
+ * 直接采购建单入参：不经询价，按已审核要货单带出的需求直接建单，提交后落在待审核；
  * 编辑待审核单沿用同一形制，明细按整单替换处理
  *
  * @author supply-chain

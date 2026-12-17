@@ -16,9 +16,6 @@ import java.time.LocalDateTime;
 @Schema(description = "入库单查询参数")
 public class WmsInboundQueryVO {
 
-    @Schema(description = "门店ID，门店端由登录态覆盖，无需传入")
-    private Long storeId;
-
     @Schema(description = "入库类型：1-采购入库 5-期初入库 等，字典 wms_inbound_type")
     private String inboundType;
 

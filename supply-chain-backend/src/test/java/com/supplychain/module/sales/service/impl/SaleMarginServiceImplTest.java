@@ -45,9 +45,9 @@ class SaleMarginServiceImplTest {
     void reportShouldMergeSalesAndReturnsAndComputeRate() {
         SaleMarginAggDTO sale = agg(STORE_ID, PRODUCT_ID, "P21", "苹果", "2", "10.00", "6.00");
         SaleMarginAggDTO refund = agg(STORE_ID, PRODUCT_ID, "P21", "苹果", "1", "5.00", "3.00");
-        when(saleMarginMapper.selectSalesAgg(eq(STORE_ID), eq("苹果"), eq(null), eq(null)))
+        when(saleMarginMapper.selectSalesAgg(eq("苹果"), eq(null), eq(null)))
                 .thenReturn(List.of(sale));
-        when(saleMarginMapper.selectReturnsAgg(eq(STORE_ID), eq("苹果"), eq(null), eq(null)))
+        when(saleMarginMapper.selectReturnsAgg(eq("苹果"), eq(null), eq(null)))
                 .thenReturn(List.of(refund));
         when(storeNameSupport.loadStoreNames(anyList())).thenReturn(Map.of(STORE_ID, "中心店"));
 
@@ -68,9 +68,9 @@ class SaleMarginServiceImplTest {
     @Test
     void reportShouldKeepNegativeNetAndBlankRate() {
         SaleMarginAggDTO refund = agg(STORE_ID, PRODUCT_ID, "P21", "苹果", "1", "5.00", "3.00");
-        when(saleMarginMapper.selectSalesAgg(eq(STORE_ID), eq(null), eq(null), eq(null)))
+        when(saleMarginMapper.selectSalesAgg(eq(null), eq(null), eq(null)))
                 .thenReturn(Collections.emptyList());
-        when(saleMarginMapper.selectReturnsAgg(eq(STORE_ID), eq(null), eq(null), eq(null)))
+        when(saleMarginMapper.selectReturnsAgg(eq(null), eq(null), eq(null)))
                 .thenReturn(List.of(refund));
         when(storeNameSupport.loadStoreNames(anyList())).thenReturn(Collections.emptyMap());
 
@@ -86,7 +86,6 @@ class SaleMarginServiceImplTest {
 
     private SaleMarginQueryVO query(String keyword) {
         SaleMarginQueryVO query = new SaleMarginQueryVO();
-        query.setStoreId(STORE_ID);
         query.setKeyword(keyword);
         return query;
     }

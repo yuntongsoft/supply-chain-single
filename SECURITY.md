@@ -24,7 +24,7 @@
 ## 在范围内
 
 - 认证与登录态绕过；
-- 越权：门店端、供应商端 Token 调用 `/api/admin/**`，或跨门店、跨供应商访问他人单据；
+- 越权：员工与供应商 Token 跨前缀互调、缺少对应权限码却打到审核/作废/成本接口、供应商读到他人单据；
 - SQL 注入、文件上传下载路径穿越、预览/下载签名绕过；
 - 密钥或数据库口令泄露；
 - 绕过业务入口直接改动库存、金额、成本等受保护数据。
@@ -41,7 +41,7 @@
 - 生产环境的关键配置全部来自环境变量，缺失即启动失败：`SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD`、`SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT`、`SPRING_DATA_REDIS_PASSWORD`、`FILE_ACCESS_SECRET`、`FILE_SERVER_URL`、`CORS_ALLOWED_ORIGINS`。
 - `FILE_ACCESS_SECRET` 用于文件预览/下载地址签名，至少 32 字节，生产必须单独生成。
 - 生产环境关闭接口文档（`springdoc` 与 Knife4j 增强）。
-- 登录使用 Sa-Token，请求头为 `Authorization: Bearer <token>`，会话存 Redis；`/api/admin`、`/api/store`、`/api/supplier` 按前缀区分账号来源，门店与供应商 Token 不能调用管理端接口。
+- 登录使用 Sa-Token，请求头为 `Authorization: Bearer <token>`，会话存 Redis；`/api/admin` 落在 `sys_user`（管理后台与员工端小程序同一账号、同一接口面），`/api/supplier` 落在 `supplier_account`，两侧 Token 不能互调。成本、进价与毛利只看 `wmsCost:view`，不按客户端区分。
 - 数据边界由门店、供应商与业务单据绑定，系统为单组织多角色，不使用 `tenant_id`。
 - 仓库不包含生产密钥；部署时请参考 `supply-chain-backend/.env.example`，不要把真实 `.env` 提交到仓库。
 

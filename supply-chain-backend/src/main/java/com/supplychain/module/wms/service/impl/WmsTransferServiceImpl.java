@@ -25,6 +25,7 @@ import com.supplychain.module.wms.mapper.WmsTransferItemMapper;
 import com.supplychain.module.wms.mapper.WmsTransferOrderMapper;
 import com.supplychain.module.wms.service.WmsTransferService;
 import com.supplychain.module.wms.support.StoreWarehouseSupport;
+import com.supplychain.module.wms.support.WmsCostViewSupport;
 import com.supplychain.module.wms.support.WmsProductSupport;
 import com.supplychain.module.wms.support.WmsSourceType;
 import com.supplychain.module.wms.support.WmsStoreNameSupport;
@@ -178,7 +179,7 @@ public class WmsTransferServiceImpl implements WmsTransferService {
         }
 
         if (fromStoreSubmit) {
-            notificationService.notifyTransferSubmitted(targetFromStoreId, fromStore.getStoreName(),
+            notificationService.notifyTransferSubmitted(fromStore.getStoreName(),
                     order.getTransferNo(), items.size());
         }
         log.info("[调拨登记] transferNo: {}, fromStoreId: {}, toStoreId: {}, itemCount: {}",
@@ -242,9 +243,9 @@ public class WmsTransferServiceImpl implements WmsTransferService {
             String fromStoreName = storeNameSupport
                     .loadStoreNames(Collections.singletonList(order.getFromStoreId()))
                     .get(order.getFromStoreId());
-            notificationService.notifyTransferApproved(order.getToStoreId(), fromStoreName, order.getTransferNo());
+            notificationService.notifyTransferApproved(fromStoreName, order.getTransferNo());
         } else if (WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
-            notificationService.notifyTransferRejected(order.getFromStoreId(), order.getTransferNo(), auditRemark);
+            notificationService.notifyTransferRejected(order.getTransferNo(), auditRemark);
         }
         log.info("[调拨审核] transferNo: {}, pass: {}, auditor: {}", order.getTransferNo(), pass, auditorName);
     }
@@ -327,9 +328,9 @@ public class WmsTransferServiceImpl implements WmsTransferService {
             throw new BusinessException("INVALID_STATUS", "调拨单状态已变更，请刷新后重试");
         }
 
-        // 门店自己撤回无需通知，总部代作废才告知门店结果
+        // 门店自己撤回无需通知，后台代作废才告知门店结果
         if (storeId == null && WmsSourceType.STORE_SUBMIT.equals(order.getSourceType())) {
-            notificationService.notifyTransferCancelled(order.getFromStoreId(), order.getTransferNo());
+            notificationService.notifyTransferCancelled(order.getTransferNo());
         }
         log.info("[调拨作废] transferNo: {}, fromStoreId: {}", order.getTransferNo(), order.getFromStoreId());
     }
@@ -436,6 +437,7 @@ public class WmsTransferServiceImpl implements WmsTransferService {
         dto.setReceiveOperatorName(order.getReceiveOperatorName());
         dto.setRemark(order.getRemark());
         dto.setItems(items.stream().map(this::toItemDTO).collect(Collectors.toList()));
+        WmsCostViewSupport.maskTransfer(dto);
         return dto;
     }
 

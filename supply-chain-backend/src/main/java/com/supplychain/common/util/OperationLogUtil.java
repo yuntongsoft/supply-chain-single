@@ -71,10 +71,10 @@ public class OperationLogUtil {
         try {
             SysLog sysLog = new SysLog();
             
-            Long userId = LoginUserUtil.getUserId();
+            Long operatorId = LoginUserUtil.getOperatorId();
             String username = getUsernameFromSession();
             String source = LoginUserUtil.getSource();
-            sysLog.setOperatorId(userId);
+            sysLog.setOperatorId(operatorId);
             sysLog.setOperatorName(username != null ? username : "未知用户");
             sysLog.setSource(source);
             

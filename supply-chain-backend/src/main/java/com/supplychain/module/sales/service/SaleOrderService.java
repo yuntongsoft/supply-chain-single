@@ -21,9 +21,10 @@ public interface SaleOrderService {
 
     /**
      * 销售单分页
+     * 单店版恒定按配置门店过滤，不接受入参指定别店
      *
      * @param param 分页参数
-     * @param query 查询条件，storeId 由门店端登录态覆盖
+     * @param query 查询条件
      * @return 销售单分页结果
      */
     PageResult<SaleOrderDTO> pageSales(PageParam param, SaleOrderQueryVO query);
@@ -31,28 +32,25 @@ public interface SaleOrderService {
     /**
      * 销售单详情
      *
-     * @param id      销售单ID
-     * @param storeId 门店ID，非空时校验归属
+     * @param id 销售单ID
      * @return 销售单详情，明细带已退数量
      */
-    SaleOrderDTO detail(Long id, Long storeId);
+    SaleOrderDTO detail(Long id);
 
     /**
-     * 登记销售单并立即出库
+     * 登记销售单并立即出库，录入渠道按会话来源落库
      *
-     * @param saveVO  登记入参
-     * @param storeId 门店登录态的门店ID，管理端传 null
+     * @param saveVO 登记入参
      * @return 销售单ID
      */
-    Long create(SaleOrderSaveVO saveVO, Long storeId);
+    Long create(SaleOrderSaveVO saveVO);
 
     /**
      * 作废销售单：仅限当日或次日，有生效退货单时禁止作废
      *
-     * @param id      销售单ID
-     * @param storeId 门店登录态的门店ID，管理端传 null
+     * @param id 销售单ID
      */
-    void cancel(Long id, Long storeId);
+    void cancel(Long id);
 
     /**
      * 预检销售导入文件：认表头、逐行校验并列出未匹配商品，不写业务表

@@ -57,7 +57,7 @@ public class SupplierAccount extends BaseEntity {
     private String status;
 
     /**
-     * 消息通知开关：0-关闭 1-开启（默认开启）
+     * 消息通知开关：0-开启（默认） 1-关闭
      */
     @TableField("notification_enabled")
     private String notificationEnabled;

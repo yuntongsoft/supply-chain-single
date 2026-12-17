@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.exception.BusinessException;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import com.supplychain.module.wms.dto.WmsCostItemDTO;
 import com.supplychain.module.wms.dto.WmsCostLogAggDTO;
 import com.supplychain.module.wms.dto.WmsCostReportDTO;
@@ -19,6 +20,7 @@ import com.supplychain.module.wms.mapper.WmsInventoryLogMapper;
 import com.supplychain.module.wms.mapper.WmsInventoryMapper;
 import com.supplychain.module.wms.mapper.WmsWarehouseMapper;
 import com.supplychain.module.wms.service.WmsInventoryService;
+import com.supplychain.module.wms.support.WmsCostViewSupport;
 import com.supplychain.module.wms.support.WmsExpirySupport;
 import com.supplychain.module.wms.support.WmsStoreNameSupport;
 import com.supplychain.module.wms.vo.WmsCostReportQueryVO;
@@ -58,12 +60,13 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
     private final WmsInventoryLogMapper inventoryLogMapper;
     private final WmsWarehouseMapper warehouseMapper;
     private final WmsStoreNameSupport storeNameSupport;
+    private final SingleStoreSupport singleStoreSupport;
 
     @Override
-    public PageResult<WmsInventoryDTO> pageInventory(PageParam param, Long storeId, String keyword, String batchNo) {
+    public PageResult<WmsInventoryDTO> pageInventory(PageParam param, String keyword, String batchNo) {
         Page<WmsInventory> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<WmsInventory> wrapper = new LambdaQueryWrapper<WmsInventory>()
-                .eq(storeId != null, WmsInventory::getStoreId, storeId)
+                .eq(WmsInventory::getStoreId, singleStoreSupport.currentStoreId())
                 .orderByAsc(WmsInventory::getProductCode)
                 .orderByAsc(WmsInventory::getId);
         if (keyword != null && !keyword.isBlank()) {
@@ -101,11 +104,11 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
     }
 
     @Override
-    public WmsInventorySummaryDTO summary(Long storeId) {
+    public WmsInventorySummaryDTO summary() {
         QueryWrapper<WmsInventory> wrapper = new QueryWrapper<>();
         // 库存行按批次拆分，商品数要去重，否则同商品多批次会被重复计数
         wrapper.select("COUNT(DISTINCT product_id) AS product_count");
-        wrapper.eq(storeId != null, "store_id", storeId);
+        wrapper.eq("store_id", singleStoreSupport.currentStoreId());
         Map<String, Object> row = inventoryMapper.selectMaps(wrapper).stream()
                 .findFirst().orElse(Collections.emptyMap());
 
@@ -119,7 +122,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
     public PageResult<WmsInventoryLogDTO> pageLogs(PageParam param, WmsInventoryLogQueryVO query) {
         Page<WmsInventoryLog> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<WmsInventoryLog> wrapper = new LambdaQueryWrapper<WmsInventoryLog>()
-                .eq(query.getStoreId() != null, WmsInventoryLog::getStoreId, query.getStoreId())
+                .eq(WmsInventoryLog::getStoreId, singleStoreSupport.currentStoreId())
                 .eq(query.getProductId() != null, WmsInventoryLog::getProductId, query.getProductId())
                 .eq(query.getChangeType() != null && !query.getChangeType().isBlank(),
                         WmsInventoryLog::getChangeType, query.getChangeType())
@@ -296,6 +299,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
         dto.setUnitCost(unitCost);
         dto.setAmount(quantity.multiply(unitCost).setScale(2, RoundingMode.HALF_UP));
         dto.setUpdateTime(source.getUpdateTime());
+        WmsCostViewSupport.maskInventory(dto);
         return dto;
     }
 
@@ -324,6 +328,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
         dto.setOperatorName(source.getOperatorName());
         dto.setOperateTime(source.getOperateTime());
         dto.setRemark(source.getRemark());
+        WmsCostViewSupport.maskInventoryLog(dto);
         return dto;
     }
 }

@@ -6,7 +6,7 @@
       <!-- 筛选与操作 -->
       <FilterBar>
         <el-input v-model="notificationFilter.keyword" placeholder="标题/内容" style="width:220px" clearable @keyup.enter="resetAndFetch" />
-        <el-select v-model="notificationFilter.readStatus" placeholder="状态" style="width:130px" clearable>
+        <el-select v-model="notificationFilter.readStatus" placeholder="阅读状态" style="width:130px" clearable>
           <el-option label="全部" value="" />
           <el-option
               v-for="item in getDictItems('read_status')"
@@ -29,14 +29,12 @@
         <template #extra>
           <el-button type="primary" @click="resetAndFetch">查询</el-button>
           <el-button @click="resetNotificationFilter">重置</el-button>
-          <!-- 按消息 id 标记已读，读过的消息不再计入未读 -->
-          <el-button @click="handleMarkAllRead" :loading="markingAll">全部标记已读</el-button>
           <el-button v-permission="'system:message:send'" type="success" @click="showSendDialog()">发送通知</el-button>
         </template>
       </FilterBar>
 
       <!-- 通知列表 -->
-      <el-table :data="notificationList" border stripe v-loading="notificationLoading" @row-click="handleNotificationClick">
+      <el-table :data="notificationList" border stripe v-loading="notificationLoading">
         <el-table-column type="index" label="序号" width="60" align="center" />
         <el-table-column prop="title" label="标题" min-width="200" />
         <el-table-column prop="content" label="内容" min-width="300">
@@ -59,7 +57,7 @@
             <span v-else class="receiver-unknown">{{  getDictLabel('receiver_type', row.receiverType)  }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="isRead" label="状态" width="100" align="center">
+        <el-table-column prop="isRead" label="阅读状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.isRead === '0' ? 'warning' : 'success'" size="small">
               {{ getDictLabel('read_status', row.isRead) }}
@@ -192,7 +190,7 @@
                 :multiple="true"
               />
             </template>
-            <!-- 供应商选择 -->
+            <!-- 供应商账号选择 -->
             <template v-else-if="sendForm.receiverType === '1'">
               <RemoteSelect
                 v-model="sendForm.receiverIds"
@@ -200,17 +198,6 @@
                 label-key="supplierName"
                 value-key="id"
                 placeholder="输入供应商名称搜索（可多选）"
-                :multiple="true"
-              />
-            </template>
-            <!-- 管理员选择 -->
-            <template v-else-if="sendForm.receiverType === '2'">
-              <RemoteSelect
-                v-model="sendForm.receiverIds"
-                :fetch-data="fetchUsers"
-                label-key="realName"
-                value-key="id"
-                placeholder="输入用户名搜索（可多选）"
                 :multiple="true"
               />
             </template>
@@ -541,41 +528,6 @@ const resetNotificationFilter = () => {
 const handleSizeChange = () => {
   notificationPage.pageNum = 1
   fetchNotificationList()
-}
-
-const handleNotificationClick = async (row: NotificationRow) => {
-  // isRead 是字符串 '0'/'1'，点击时调后端置为已读并同步本地状态
-  if (row.isRead !== '0') return
-  try {
-    await systemApi.markNotificationRead(row.id)
-    row.isRead = '1'
-  } catch (e) {
-    // 错误提示由 request 拦截器统一弹出，页面不再重复 toast
-  }
-}
-
-const markingAll = ref(false)
-
-/** 按当前筛选条件批量标记已读（与列表同口径） */
-const handleMarkAllRead = async () => {
-  try {
-    await ElMessageBox.confirm('将当前筛选条件下的未读消息全部标记为已读？', '批量已读', { type: 'warning' })
-  } catch {
-    return
-  }
-  markingAll.value = true
-  try {
-    const params: { keyword?: string; notifyType?: string } = {}
-    if (notificationFilter.keyword) params.keyword = notificationFilter.keyword
-    if (notificationFilter.notifyType) params.notifyType = notificationFilter.notifyType
-    const count = (await systemApi.markAllNotificationRead(params)) as number | null
-    ElMessage.success(`已标记 ${count ?? 0} 条为已读`)
-    fetchNotificationList()
-  } catch (e) {
-    // 错误提示由 request 拦截器统一弹出，页面不再重复 toast
-  } finally {
-    markingAll.value = false
-  }
 }
 
 const showSendDialog = async () => {

@@ -19,10 +19,6 @@
       <!-- 汇总：管理员最关心的是「应收/实发/实收/破损」四个数能不能对上 -->
       <div class="summary-row">
         <div class="summary-item">
-          <span class="summary-label">收货门店</span>
-          <span class="summary-value">{{ storeCount }} 家</span>
-        </div>
-        <div class="summary-item">
           <span class="summary-label">应收</span>
           <span class="summary-value">{{ formatQty(totals.ordered) }}</span>
         </div>
@@ -191,8 +187,6 @@ const recordRemarks = computed(() =>
     remark: record.remark
   }))
 )
-
-const storeCount = computed(() => new Set(records.value.map((r) => r.storeId)).size)
 
 /**
  * 汇总口径：

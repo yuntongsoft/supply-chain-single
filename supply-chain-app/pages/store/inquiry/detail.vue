@@ -29,8 +29,8 @@
 						<text class="stat-value">{{ formatDate(detailData.expectedArrivalTime) }}</text>
 						<text class="stat-label">期望到货</text>
 					</view>
-					<view class="stat-item">
-						<text class="stat-value">¥{{ formatPrice(estimatedTotalPrice) }}</text>
+					<view class="stat-item" v-if="estimatedTotal !== null">
+						<text class="stat-value">¥{{ formatPrice(estimatedTotal) }}</text>
 						<text class="stat-label">预估总价</text>
 					</view>
 				</view>
@@ -49,10 +49,9 @@
 							<view class="item-spec-row">
 								<text class="item-spec">规格: {{ item.specification || '-' }}</text>
 							</view>
-							<view class="item-price-row">
-								<text class="item-price">¥{{ formatUnitPrice(itemUnitPrice(item), '0.00') }}</text>
+							<view class="item-price-row" v-if="itemAmount(item) !== null">
+								<text class="item-price">¥{{ formatUnitPrice(item.referencePrice, '0.00') }}</text>
 								<text class="item-price-unit">/{{ getDictLabelStr('product_unit', item.unit) || '件' }}</text>
-								<text class="item-price-note" v-if="isBelowMinQty(item)">供货价¥{{ formatUnitPrice(item.supplyPrice, '0.00') }}满{{ item.supplyMinQty }}件</text>
 							</view>
 						</view>
 						<view class="item-amount">
@@ -60,8 +59,8 @@
 								<text class="qty-value">{{ item.quantity || 0 }}</text>
 								<text class="qty-unit">{{ getDictLabelStr('product_unit', item.unit) || '件' }}</text>
 							</view>
-							<!-- 明细补行小计，金额可自证（单价 x 数量） -->
-							<text class="item-subtotal">小计 ¥{{ formatPrice(itemUnitPrice(item) * (Number(item.quantity) || 0)) }}</text>
+							<!-- 明细补行小计，金额可自证（参考进价 x 数量） -->
+							<text class="item-subtotal" v-if="itemAmount(item) !== null">小计 ¥{{ formatPrice(itemAmount(item)) }}</text>
 						</view>
 					</view>
 				</view>
@@ -105,7 +104,7 @@
 			<view class="bottom-placeholder"></view>
 
 			<!-- 待审核状态可撤回 -->
-			<view class="action-bar" v-if="String(detailData.status) === '0'">
+			<view class="action-bar" v-if="String(detailData.status) === '0' && hasPerm('purchaseRequest:withdraw')">
 				<button class="btn-withdraw" :disabled="withdrawing" @tap="handleWithdraw">撤回要货单</button>
 			</view>
 		</template>
@@ -113,16 +112,16 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getPurchaseRequestDetail, withdrawPurchaseRequest } from '../../../utils/store-api'
 import { getDictLabel, formatUnitPrice } from '../../../utils/dict'
+import { hasPerm } from '../../../utils/perm.js'
 
 const loading = ref(false)
 const detailData = ref({})
 const itemsData = ref([])
 const timelineData = ref([])
-const estimatedTotalPrice = ref(0)
 const withdrawing = ref(false)
 
 function getDictLabelStr(categoryCode, value) {
@@ -171,49 +170,20 @@ function handleWithdraw() {
 	})
 }
 
-// 同商品多行合计数量：后端供货单按商品合计判断起订量，前端预估必须同口径，
-// 否则同一商品拆两行时每行都够不上起订，门店会看到比实际供货更低的预估价
-function qtyOfProduct(item) {
-	if (!item) return 0
-	const pid = item.productId
-	if (pid === null || pid === undefined) return Number(item.quantity) || 0
-	let total = 0
-	itemsData.value.forEach(it => {
-		if (it && it.productId === pid) total += Number(it.quantity) || 0
-	})
-	return total
+// 行金额：参考进价按 wmsCost:view 下发，缺权限时后端给 null，
+// 这里同样按 null 处理，页面隐藏金额而不是显示 0
+function itemAmount(item) {
+	if (!item || item.referencePrice === null || item.referencePrice === undefined) return null
+	const price = Number(item.referencePrice)
+	if (!Number.isFinite(price)) return null
+	return price * (Number(item.quantity) || 0)
 }
 
-// 单价口径与供货单一致：后端已按「门店专属价 > 加盟商通用价 + 起订量」匹配过，
-// 这里只需判断返回的供货价起订量是否已被当前数量满足（未满足时后端给的是升级提示价）
-function itemUnitPrice(item) {
-	if (!item) return 0
-	const qty = qtyOfProduct(item)
-	const minQty = Number(item.supplyMinQty) || 1
-	if (item.supplyPrice !== null && item.supplyPrice !== undefined && qty >= minQty) {
-		return Number(item.supplyPrice) || 0
-	}
-	return Number(item.referencePrice) || 0
-}
-
-// 有供货价但要货量没到起订量时，提示门店多要几件能拿到的价
-function isBelowMinQty(item) {
-	if (!item || item.supplyPrice === null || item.supplyPrice === undefined) return false
-	const qty = qtyOfProduct(item)
-	const minQty = Number(item.supplyMinQty) || 1
-	return qty < minQty
-}
-
-// 计算预估总价
-function calculateEstimatedTotal() {
-	let total = 0
-	itemsData.value.forEach(item => {
-		const price = itemUnitPrice(item)
-		const quantity = Number(item.quantity) || 0
-		total += price * quantity
-	})
-	estimatedTotalPrice.value = total
-}
+const estimatedTotal = computed(() => {
+	const amounts = itemsData.value.map(itemAmount)
+	if (amounts.length === 0 || amounts.some((amount) => amount === null)) return null
+	return amounts.reduce((sum, amount) => sum + amount, 0)
+})
 
 async function fetchDetail(id) {
 	loading.value = true
@@ -223,7 +193,6 @@ async function fetchDetail(id) {
 			detailData.value = res.data
 			itemsData.value = res.data.items || []
 			timelineData.value = res.data.timeline || []
-			calculateEstimatedTotal()
 		} else {
 			uni.showToast({
 				title: res.msg || '获取详情失败',
@@ -510,12 +479,6 @@ onLoad((options) => {
 .item-price-unit {
 	font-size: 20rpx;
 	color: #9aa3b2;
-}
-
-.item-price-note {
-	margin-left: 8rpx;
-	font-size: 20rpx;
-	color: #c2410c;
 }
 
 .item-qty {

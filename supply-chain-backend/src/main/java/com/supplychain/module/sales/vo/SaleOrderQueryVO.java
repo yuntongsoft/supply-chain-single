@@ -16,9 +16,6 @@ import java.time.LocalDateTime;
 @Schema(description = "销售单查询参数")
 public class SaleOrderQueryVO {
 
-    @Schema(description = "门店ID，门店端由登录态覆盖，无需传入")
-    private Long storeId;
-
     @Schema(description = "状态：0-生效 1-已作废")
     private String status;
 

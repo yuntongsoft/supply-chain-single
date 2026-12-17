@@ -1,6 +1,8 @@
 <script>
 import { loadAllDict } from './utils/dict'
+import authApi from './utils/auth.js'
 import { installStatusBarSync } from './utils/nav.js'
+import { userInfo } from './utils/session.js'
 
 export default {
   async onLaunch() {
@@ -10,8 +12,7 @@ export default {
 
     // 未登录时不请求需要鉴权的字典接口，直接进入登录页
     const token = uni.getStorageSync('token')
-    const userInfo = uni.getStorageSync('userInfo')
-    if (!token || !userInfo) {
+    if (!token || !userInfo.value.role) {
       uni.reLaunch({
         url: '/pages/login/index'
       })
@@ -25,7 +26,7 @@ export default {
       console.error('[App] 字典初始化失败:', error)
     }
 
-    const role = userInfo.role
+    const role = userInfo.value.role
     if (role === 'supplier') {
       uni.reLaunch({
         url: '/pages/supplier/inquiry/index'
@@ -34,6 +35,13 @@ export default {
       uni.reLaunch({
         url: '/pages/store/home/index'
       })
+    }
+  },
+
+  // 员工在后台改完授权再切回小程序即可生效，不必重登；供应商端权限由账号自身决定，无需刷新
+  onShow() {
+    if (uni.getStorageSync('token') && userInfo.value.role === 'store') {
+      authApi.refreshStaffContext()
     }
   }
 }

@@ -6,9 +6,11 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.core.toolkit.LambdaUtils;
+import com.supplychain.common.config.SingleStoreProperties;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.exception.BusinessException;
 import com.supplychain.module.finance.support.LedgerSupport;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import com.supplychain.module.system.entity.SysUser;
 import com.supplychain.module.wms.dto.WmsInventoryMoveDTO;
 import com.supplychain.module.wms.entity.WmsInboundItem;
@@ -103,14 +105,14 @@ class WmsInboundServiceImplTest {
             assertEquals(ORDER_ID, move.getSourceId());
             assertEquals(INBOUND_NO, move.getSourceNo());
             assertEquals(7L, move.getOperatorId());
-            assertEquals("总部管理员", move.getOperatorName());
+            assertEquals("后台管理员", move.getOperatorName());
             assertEquals("入库作废回滚", move.getRemark());
         }
         // 收货生成的入库单作废必须同步冲回收货应付，否则台账里的应付仍含着已退回的货
         verify(ledgerSupport).reverseByKey(StatusEnum.LedgerEntryType.PURCHASE_RECEIVING.getValue(),
-                LedgerSupport.SRC_RECEIVING_ITEM, 921L, 7L, "总部管理员", "入库单作废，冲回收货应付");
+                LedgerSupport.SRC_RECEIVING_ITEM, 921L, 7L, "后台管理员", "入库单作废，冲回收货应付");
         verify(ledgerSupport).reverseByKey(StatusEnum.LedgerEntryType.PURCHASE_RECEIVING.getValue(),
-                LedgerSupport.SRC_RECEIVING_ITEM, 922L, 7L, "总部管理员", "入库单作废，冲回收货应付");
+                LedgerSupport.SRC_RECEIVING_ITEM, 922L, 7L, "后台管理员", "入库单作废，冲回收货应付");
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<LambdaUpdateWrapper<WmsInboundOrder>> updateCaptor =
@@ -180,9 +182,36 @@ class WmsInboundServiceImplTest {
         verifyNoInteractions(inventoryMovementSupport);
     }
 
+    /**
+     * 单店版只有配置门店的单据可作废：越店直接拒绝
+     */
+    @Test
+    void cancelShouldRejectOtherStoreOrder() {
+        WmsInboundServiceImpl service = newService();
+        WmsInboundOrder order = receivedOrder();
+        order.setStoreId(99L);
+        when(inboundOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.cancel(ORDER_ID));
+        assertEquals("STORE_SCOPE_DENIED", exception.getErrorCode());
+        verifyNoInteractions(inventoryMovementSupport);
+        verify(inboundOrderMapper, never()).update(any(), any());
+    }
+
     private WmsInboundServiceImpl newService() {
         return new WmsInboundServiceImpl(inboundOrderMapper, inboundItemMapper,
-                new WmsInboundSupport(inventoryMovementSupport, ledgerSupport), storeNameSupport);
+                new WmsInboundSupport(inventoryMovementSupport, ledgerSupport), storeNameSupport,
+                new SingleStoreSupport(singleStore()));
+    }
+
+    /**
+     * 单店版运行期恒定这一家门店：开约束而不是打桩，才能连带跑通越店拦截
+     */
+    private SingleStoreProperties singleStore() {
+        SingleStoreProperties properties = new SingleStoreProperties();
+        properties.setEnabled(true);
+        properties.setStoreId(STORE_ID);
+        return properties;
     }
 
     private WmsInboundOrder receivedOrder() {
@@ -232,12 +261,12 @@ class WmsInboundServiceImplTest {
         SysUser user = new SysUser();
         user.setId(7L);
         user.setUsername("admin");
-        user.setRealName("总部管理员");
+        user.setRealName("后台管理员");
         SaSession session = mock(SaSession.class);
         when(session.get("user")).thenReturn(user);
         MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class);
         stpUtil.when(StpUtil::isLogin).thenReturn(true);
-        stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(7L);
+        stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("u_7");
         stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
         return stpUtil;
     }

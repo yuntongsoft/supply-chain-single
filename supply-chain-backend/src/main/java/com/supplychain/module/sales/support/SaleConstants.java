@@ -2,7 +2,7 @@ package com.supplychain.module.sales.support;
 
 /**
  * 销售单据状态与来源常量，与 sale_order.status / source_type 一致
- * 销售是已发生的交易，登记即生效，不再走总部审核
+ * 销售是已发生的交易，登记即生效，不走审核流程
  *
  * @author supply-chain
  * @since 2026-11-29
@@ -15,7 +15,7 @@ public final class SaleConstants {
     /** 销售单/退货单状态：已作废 */
     public static final String STATUS_VOID = "1";
 
-    /** 总部代登记 */
+    /** 后台补录代登记 */
     public static final String SOURCE_MANUAL = "manual";
 
     /** 门店登记 */

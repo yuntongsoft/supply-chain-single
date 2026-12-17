@@ -149,8 +149,8 @@ class SaleOrderServiceImplTest {
                 saveItem(21L, "3", "5", null)));
 
         Long id;
-        try (MockedStatic<LoginUserUtil> login = operatorSession()) {
-            id = service.create(vo, STORE_ID);
+        try (MockedStatic<LoginUserUtil> login = operatorSession(true)) {
+            id = service.create(vo);
         }
 
         assertEquals(ORDER_ID, id);
@@ -214,11 +214,13 @@ class SaleOrderServiceImplTest {
         vo.setItems(List.of(saveItem(24L, "0.333", "12.34567", null)));
 
         try (MockedStatic<LoginUserUtil> login = operatorSession()) {
-            service.create(vo, STORE_ID);
+            service.create(vo);
         }
 
         ArgumentCaptor<SaleOrder> orderCaptor = ArgumentCaptor.forClass(SaleOrder.class);
         verify(saleOrderMapper).insert(orderCaptor.capture());
+        // 会话不是小程序就按后台补录归口
+        assertEquals(SaleConstants.SOURCE_MANUAL, orderCaptor.getValue().getSourceType());
         assertEquals(new BigDecimal("0.33"), orderCaptor.getValue().getTotalQty());
         assertEquals(new BigDecimal("4.07"), orderCaptor.getValue().getGrossAmount());
 
@@ -352,7 +354,7 @@ class SaleOrderServiceImplTest {
         vo.setItems(List.of(saveItem(21L, "2", "10", null)));
 
         try (MockedStatic<LoginUserUtil> login = operatorSession()) {
-            service.create(vo, STORE_ID);
+            service.create(vo);
         }
 
         InOrder inOrder = inOrder(saleOrderItemMapper, salesSupport);
@@ -372,7 +374,7 @@ class SaleOrderServiceImplTest {
         when(saleOrderMapper.update(isNull(), any())).thenReturn(1);
 
         try (MockedStatic<LoginUserUtil> login = operatorSession()) {
-            service.cancel(ORDER_ID, STORE_ID);
+            service.cancel(ORDER_ID);
         }
 
         verify(salesSupport).reverseSale(order, item, OPERATOR_ID, "店员");
@@ -391,7 +393,7 @@ class SaleOrderServiceImplTest {
         when(saleOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(saleOrder(LocalDateTime.now().minusDays(2)));
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.cancel(ORDER_ID, STORE_ID));
+                () -> service.cancel(ORDER_ID));
 
         assertEquals("SALE_VOID_EXPIRED", exception.getErrorCode());
         verifyNoInteractions(salesSupport);
@@ -405,24 +407,57 @@ class SaleOrderServiceImplTest {
         when(saleReturnOrderMapper.selectCount(any())).thenReturn(1L);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.cancel(ORDER_ID, STORE_ID));
+                () -> service.cancel(ORDER_ID));
 
         assertEquals("SALE_HAS_RETURN", exception.getErrorCode());
         verifyNoInteractions(salesSupport);
         verify(saleOrderMapper, never()).update(any(), any());
     }
 
+    @Test
+    void cancelShouldRejectOrderOfAnotherStore() {
+        SaleOrderServiceImpl service = newService();
+        SaleOrder order = saleOrder(LocalDateTime.now());
+        order.setStoreId(STORE_ID + 1);
+        when(saleOrderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order);
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.cancel(ORDER_ID));
+
+        assertEquals("STORE_SCOPE_DENIED", exception.getErrorCode());
+        verifyNoInteractions(salesSupport);
+    }
+
     private SaleOrderServiceImpl newService() {
         return new SaleOrderServiceImpl(saleOrderMapper, saleOrderItemMapper, saleReturnOrderMapper,
                 saleReturnItemMapper, storeMapper, storeWarehouseSupport, productSupport,
-                storeNameSupport, salesSupport, salesImportSupport,
-                new SingleStoreSupport(new SingleStoreProperties()));
+                storeNameSupport, salesSupport, salesImportSupport, new SingleStoreSupport(singleStore()));
+    }
+
+    /**
+     * 单店版运行期恒定这一家门店：开约束而不是打桩，才能连带跑通门店归一与越店拦截
+     */
+    private SingleStoreProperties singleStore() {
+        SingleStoreProperties properties = new SingleStoreProperties();
+        properties.setEnabled(true);
+        properties.setStoreId(STORE_ID);
+        return properties;
     }
 
     private MockedStatic<LoginUserUtil> operatorSession() {
+        return operatorSession(false);
+    }
+
+    /**
+     * 门店登记与否取会话来源：只有小程序会话才写 store，
+     * 后台补录不桩这个方法，走默认值
+     */
+    private MockedStatic<LoginUserUtil> operatorSession(boolean fromStoreApp) {
         MockedStatic<LoginUserUtil> mock = mockStatic(LoginUserUtil.class);
         mock.when(LoginUserUtil::getOperatorId).thenReturn(OPERATOR_ID);
         mock.when(LoginUserUtil::getOperatorName).thenReturn("店员");
+        if (fromStoreApp) {
+            mock.when(LoginUserUtil::fromStoreApp).thenReturn(true);
+        }
         return mock;
     }
 

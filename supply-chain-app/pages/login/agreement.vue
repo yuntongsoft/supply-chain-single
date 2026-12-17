@@ -115,13 +115,7 @@
       <view class="section">
         <text class="section-title">十一、联系我们</text>
         <text class="paragraph">
-          如果您对本协议有任何疑问或建议，请通过以下方式联系我们：
-        </text>
-        <text class="paragraph" style="font-size:26rpx;color:#6b7280;">
-          客服电话：18252040633
-        </text>
-        <text class="paragraph" style="font-size:26rpx;color:#6b7280;">
-          技术支持邮箱：yuntongsoft@qq.com
+          如果您对本协议有任何疑问或建议，请联系平台管理员。
         </text>
       </view>
     </view>
@@ -129,7 +123,6 @@
 </template>
 
 <script setup>
-// 无额外逻辑
 </script>
 
 <style scoped>

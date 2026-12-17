@@ -3,6 +3,7 @@ package com.supplychain.module.system.controller.admin;
 import cn.dev33.satoken.stp.StpUtil;
 import com.supplychain.common.annotation.OperationLog;
 import com.supplychain.common.dto.Result;
+import com.supplychain.common.util.LoginUserUtil;
 import com.supplychain.module.system.dto.AdminLoginDTO;
 import com.supplychain.module.system.dto.AdminUserDTO;
 import com.supplychain.module.system.service.SysUserService;
@@ -35,14 +36,14 @@ public class AuthController {
     @Operation(summary = "登录")
     @OperationLog(module = "认证管理", operationType = "登录", description = "用户登录: #{#vo.username}")
     public Result<AdminLoginDTO> login(@Valid @RequestBody AdminLoginVO vo) {
-        return Result.success(sysUserService.login(vo.getUsername(), vo.getPassword()));
+        return Result.success(sysUserService.login(vo.getUsername(), vo.getPassword(), vo.getClient()));
     }
 
     @PostMapping("/logout")
     @Operation(summary = "登出")
     @OperationLog(module = "认证管理", operationType = "登出", description = "用户登出")
     public Result<Void> logout() {
-        cn.dev33.satoken.stp.StpUtil.logout();
+        StpUtil.logout();
         return Result.success();
     }
 
@@ -56,7 +57,7 @@ public class AuthController {
     @Operation(summary = "修改密码")
     @OperationLog(module = "认证管理", operationType = "修改密码", description = "修改密码")
     public Result<Void> changePassword(@Valid @RequestBody ChangePasswordVO vo) {
-        Long userId = StpUtil.getLoginIdAsLong();
+        Long userId = LoginUserUtil.getUserId();
         sysUserService.changePassword(userId, vo.getOldPassword(), vo.getNewPassword());
         return Result.success();
     }

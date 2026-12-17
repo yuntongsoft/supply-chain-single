@@ -5,7 +5,9 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.supplychain.common.exception.BusinessException;
+import com.supplychain.common.constant.Constants;
 import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.util.LoginIdUtil;
 import com.supplychain.common.security.LoginAttemptGuard;
 import com.supplychain.common.util.PasswordUtil;
 import com.supplychain.module.supplier.dto.SupplierLoginDTO;
@@ -136,7 +138,7 @@ public class SupplierAuthServiceImpl implements SupplierAuthService {
         validateNewPasswordConsistency(vo.getNewPassword(), vo.getConfirmPassword());
 
         updatePassword(account.getId(), vo.getNewPassword());
-        StpUtil.logout(account.getId(), "supplier");
+        StpUtil.logout(LoginIdUtil.supplier(account.getId()), Constants.CLIENT_MINIAPP);
 
         log.info("[修改密码] 修改成功, accountId: {}", account.getId());
     }
@@ -197,10 +199,10 @@ public class SupplierAuthServiceImpl implements SupplierAuthService {
      * @return Token 信息
      */
     private SaTokenInfo executeLogin(Long accountId) {
-        StpUtil.login(accountId, "supplier");
+        StpUtil.login(LoginIdUtil.supplier(accountId), Constants.CLIENT_MINIAPP);
         SaTokenInfo tokenInfo = StpUtil.getTokenInfo();
 
-        StpUtil.getTokenSession().set("source", "supplier");
+        StpUtil.getTokenSession().set("source", Constants.SESSION_SOURCE_SUPPLIER);
 
         return tokenInfo;
     }

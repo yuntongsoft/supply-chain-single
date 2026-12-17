@@ -2,31 +2,26 @@ package com.supplychain.common.security;
 
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.stp.StpInterface;
-import cn.dev33.satoken.stp.StpUtil;
+import com.supplychain.common.util.LoginIdUtil;
 import com.supplychain.module.system.service.PermissionService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Supplier;
 
 /**
  * Sa-Token 权限数据源
- * 店内账号与后台账号同源 sys_user，两端的登录来源都参与权限判定；供应商账号不参与
+ * 账号类型由 loginId 命名空间决定：u_ 是 sys_user，取其权限码；s_ 是供应商账号，不参与 sys_user 权限体系
  *
  * @author supply-chain
  * @since 2026-11-05
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class StpInterfaceImpl implements StpInterface {
 
-    /** 账号来源落在 sys_user 的两种来源：管理后台与门店端 */
-    private static final Set<String> PERMISSION_SOURCES = Set.of("admin", "store");
     private static final String PERMISSION_CACHE_PREFIX = "admin:permission:";
     private static final String ROLE_CACHE_PREFIX = "admin:role:";
 
@@ -34,7 +29,7 @@ public class StpInterfaceImpl implements StpInterface {
 
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
-        Long userId = parsePermissionUserId(loginId);
+        Long userId = LoginIdUtil.userId(loginId);
         if (userId == null) {
             return Collections.emptyList();
         }
@@ -43,23 +38,11 @@ public class StpInterfaceImpl implements StpInterface {
 
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {
-        Long userId = parsePermissionUserId(loginId);
+        Long userId = LoginIdUtil.userId(loginId);
         if (userId == null) {
             return Collections.emptyList();
         }
         return cached(ROLE_CACHE_PREFIX, userId, () -> permissionService.getRoleCodes(userId));
-    }
-
-    private Long parsePermissionUserId(Object loginId) {
-        try {
-            if (!PERMISSION_SOURCES.contains(StpUtil.getTokenSession().get("source"))) {
-                return null;
-            }
-            return Long.valueOf(String.valueOf(loginId));
-        } catch (Exception e) {
-            log.warn("[权限解析] 无法识别登录来源或账号ID，loginId={}", loginId);
-            return null;
-        }
     }
 
     /**

@@ -12,6 +12,7 @@ import com.supplychain.module.purchase.vo.ManualPurchaseOrderVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderAuditVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderCreateVO;
 import com.supplychain.module.purchase.vo.PurchaseOrderPreEditVO;
+import com.supplychain.module.purchase.vo.PurchaseOrderQueryVO;
 
 import java.util.List;
 
@@ -24,12 +25,12 @@ import java.util.List;
 public interface PurchaseOrderService {
 
     /**
-     * 分页查询采购单
+     * 分页查询采购单，管理后台与小程序共用，门店端页签用 statuses/activeOnly 表达范围
      */
-    PageResult<PurchaseOrderAdminDTO> page(PageParam param, String status, String statuses, String keyword, String createTimeStart, String createTimeEnd, Long supplierId);
+    PageResult<PurchaseOrderAdminDTO> page(PageParam param, PurchaseOrderQueryVO query);
 
     /**
-     * 根据ID获取采购单详情
+     * 采购单详情，含明细与履约节点时间
      */
     PurchaseOrderAdminDTO getById(Long id);
 
@@ -79,7 +80,7 @@ public interface PurchaseOrderService {
     List<ManualPurchaseCandidateDTO> manualOrderRows(Long id);
 
     /**
-     * 总部直接采购建单：占住需求数量后落在待审核，审核通过才进入履约
+     * 直接采购建单：占住需求数量后落在待审核，审核通过才进入履约
      */
     Long manualCreate(ManualPurchaseOrderVO vo);
 

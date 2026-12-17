@@ -1,8 +1,6 @@
 package com.supplychain.module.sales.support;
 
 import com.supplychain.common.enums.StatusEnum;
-import com.supplychain.module.sales.dto.SaleOrderDTO;
-import com.supplychain.module.sales.dto.SaleReturnDTO;
 import com.supplychain.module.sales.entity.SaleOrder;
 import com.supplychain.module.sales.entity.SaleOrderItem;
 import com.supplychain.module.sales.entity.SaleReturnItem;
@@ -15,9 +13,7 @@ import com.supplychain.module.wms.support.WmsStockRestoreSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 销售单据到库存流水的翻译
@@ -124,47 +120,6 @@ public class SalesSupport {
      */
     private String returnActionKey(SaleReturnOrder order, SaleReturnItem item) {
         return SaleConstants.LOG_SOURCE_RETURN + ":" + order.getId() + ":" + item.getId() + ":return";
-    }
-
-    /**
-     * 门店端响应抹掉成本与毛利，销售单列表与详情共用同一出口，新增成本字段时不会漏
-     */
-    public static void maskCost(SaleOrderDTO dto) {
-        if (dto == null) {
-            return;
-        }
-        dto.setTotalCostAmount(null);
-        if (dto.getItems() != null) {
-            dto.getItems().forEach(item -> {
-                item.setCostUnit(null);
-                item.setCostAmount(null);
-            });
-        }
-    }
-
-    public static void maskOrderCost(List<SaleOrderDTO> dtos) {
-        if (dtos != null) {
-            dtos.forEach(SalesSupport::maskCost);
-        }
-    }
-
-    public static void maskCost(SaleReturnDTO dto) {
-        if (dto == null) {
-            return;
-        }
-        dto.setTotalCostAmount(null);
-        if (dto.getItems() != null) {
-            dto.getItems().forEach(item -> {
-                item.setCostUnit(null);
-                item.setCostAmount(null);
-            });
-        }
-    }
-
-    public static void maskReturnCost(List<SaleReturnDTO> dtos) {
-        if (dtos != null) {
-            dtos.forEach(SalesSupport::maskCost);
-        }
     }
 
     /**

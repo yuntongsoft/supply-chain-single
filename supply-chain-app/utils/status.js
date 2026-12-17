@@ -49,6 +49,23 @@ export function getPurchaseOrderStatusClass(value) {
   return PURCHASE_ORDER_STATUS_CLASS[String(value)] || 'default'
 }
 
+/**
+ * 统计接口下发的是履约分段数量，门店端三格卡要的是进行中 / 已完成 / 异常：
+ * 待配货到待收货都算进行中，待审核这类未生效单据不进分母，与列表 Tab 同口径
+ * @param {Object} stats 后端 PurchaseOrderStatisticsDTO
+ * @returns {{inProgress: number, completed: number, exception: number}}
+ */
+export function purchaseOrderProgressBuckets(stats) {
+  const data = stats || {}
+  const count = (value) => Number(value) || 0
+  return {
+    inProgress: count(data.pendingPicking) + count(data.picking) +
+      count(data.shipped) + count(data.pendingReceive),
+    completed: count(data.completed),
+    exception: count(data.abnormal)
+  }
+}
+
 // 供应商履约列表筛选：标签 → 后端状态值
 export const SUPPLIER_FULFILLMENT_FILTERS = [
   // 待配货 = 待配送(0) + 待配货(1)：采购单创建后的初始状态是 0，系统不会单独写入 1

@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.core.toolkit.LambdaUtils;
 import com.supplychain.common.config.SingleStoreProperties;
+import com.supplychain.common.constant.Constants;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.exception.BusinessException;
@@ -165,7 +166,7 @@ class WmsStocktakeServiceImplTest {
             assertEquals(ORDER_ID, move.getSourceId());
             assertEquals("PD-1", move.getSourceNo());
             assertEquals(7L, move.getOperatorId());
-            assertEquals("总部管理员", move.getOperatorName());
+            assertEquals("后台管理员", move.getOperatorName());
             // 流水时间取审核时刻，与库存生效时点一致
             assertNotNull(move.getOperateTime());
             assertEquals(order.getEffectiveTime(), move.getOperateTime());
@@ -186,7 +187,7 @@ class WmsStocktakeServiceImplTest {
         assertEquals(0, new BigDecimal("6.00").compareTo(order.getLossAmount()));
         assertEquals(0, new BigDecimal("2.00").compareTo(order.getDiffAmount()));
 
-        verify(notificationService).notifyStocktakeApproved(STORE_ID, "PD-1");
+        verify(notificationService).notifyStocktakeApproved("PD-1");
     }
 
     @Test
@@ -318,7 +319,7 @@ class WmsStocktakeServiceImplTest {
         when(stocktakeItemMapper.update(any(), any())).thenReturn(1);
         when(stocktakeOrderMapper.update(any(), any())).thenReturn(1);
 
-        service.saveCount(ORDER_ID, countVO, STORE_ID);
+        service.saveCount(ORDER_ID, countVO);
 
         // 两条已有行都落库（含清空实盘的那条），追加行单独 insert
         verify(stocktakeItemMapper, times(2)).update(any(), any());
@@ -347,7 +348,7 @@ class WmsStocktakeServiceImplTest {
                 nullActualItem(2L, 22L, "5", "4.00"))));
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.submit(ORDER_ID, new WmsStocktakeSubmitVO(), STORE_ID));
+                () -> service.submit(ORDER_ID, new WmsStocktakeSubmitVO()));
         assertEquals("STOCKTAKE_MISSED", exception.getErrorCode());
         verify(stocktakeOrderMapper, never()).update(any(), any());
     }
@@ -367,7 +368,7 @@ class WmsStocktakeServiceImplTest {
         WmsStocktakeSubmitVO submitVO = new WmsStocktakeSubmitVO();
         submitVO.setConfirmMissed(true);
 
-        service.submit(ORDER_ID, submitVO, STORE_ID);
+        service.submit(ORDER_ID, submitVO);
 
         ArgumentCaptor<LambdaUpdateWrapper<WmsStocktakeOrder>> wrapper = wrapperCaptor();
         verify(stocktakeOrderMapper).update(any(), wrapper.capture());
@@ -377,7 +378,7 @@ class WmsStocktakeServiceImplTest {
         assertEquals(Integer.valueOf(1), order.getMissedItems());
         assertEquals(Integer.valueOf(1), order.getDiffItems());
         assertEquals(0, new BigDecimal("3.00").compareTo(order.getProfitAmount()));
-        verify(notificationService).notifyStocktakeSubmitted(STORE_ID, "一号店", "PD-1", 2);
+        verify(notificationService).notifyStocktakeSubmitted("一号店", "PD-1", 2);
     }
 
     @Test
@@ -393,7 +394,7 @@ class WmsStocktakeServiceImplTest {
         WmsStocktakeSubmitVO submitVO = new WmsStocktakeSubmitVO();
         submitVO.setConfirmMissed(true);
 
-        service.submit(ORDER_ID, submitVO, STORE_ID);
+        service.submit(ORDER_ID, submitVO);
 
         ArgumentCaptor<LambdaUpdateWrapper<WmsStocktakeOrder>> wrapper = wrapperCaptor();
         verify(stocktakeOrderMapper).update(any(), wrapper.capture());
@@ -440,7 +441,7 @@ class WmsStocktakeServiceImplTest {
         assertEquals(Integer.valueOf(1), order.getDiffItems());
         assertEquals(0, new BigDecimal("3.00").compareTo(order.getProfitAmount()));
         assertEquals(0, BigDecimal.ZERO.compareTo(order.getLossAmount()));
-        verify(notificationService).notifyStocktakeApproved(STORE_ID, "PD-1");
+        verify(notificationService).notifyStocktakeApproved("PD-1");
     }
 
     @Test
@@ -537,7 +538,7 @@ class WmsStocktakeServiceImplTest {
         assertEquals(0, new BigDecimal("5").compareTo(patchCaptor.getValue().getBookQty()));
         assertEquals(0, BigDecimal.ZERO.compareTo(patchCaptor.getValue().getDiffQty()));
         assertEquals(Integer.valueOf(0), order.getDiffItems());
-        verify(notificationService).notifyStocktakeApproved(STORE_ID, "PD-1");
+        verify(notificationService).notifyStocktakeApproved("PD-1");
     }
 
     @Test
@@ -558,7 +559,7 @@ class WmsStocktakeServiceImplTest {
                 batchedInventory(21L, "B2", "4", "1", null)));
         when(inventoryLogMapper.selectLastOutboundByProducts(any(), any())).thenReturn(List.of());
 
-        WmsStocktakeOrderDTO detail = service.detail(ORDER_ID, null);
+        WmsStocktakeOrderDTO detail = service.detail(ORDER_ID);
 
         WmsStocktakeItemDTO first = detail.getItems().get(0);
         assertEquals("B1", first.getBatchNo());
@@ -593,6 +594,44 @@ class WmsStocktakeServiceImplTest {
                 .containsValue(LocalDate.of(2026, 12, 1)));
         assertTrue(((AbstractWrapper<?, ?, ?>) wrapper).getParamNameValuePairs()
                 .containsValue(LocalDate.of(2026, 12, 10)));
+        // 单店版列表恒定落在配置门店，不接受入参指定门店
+        assertTrue(((AbstractWrapper<?, ?, ?>) wrapper).getParamNameValuePairs().containsValue(STORE_ID));
+    }
+
+    /**
+     * 单店版只有配置门店的盘点单可见：越店直接拒绝
+     */
+    @Test
+    void detailShouldRejectOtherStoreOrder() {
+        WmsStocktakeServiceImpl service = newService();
+        WmsStocktakeOrder order = pendingOrder();
+        order.setStoreId(99L);
+        when(stocktakeOrderMapper.selectById(ORDER_ID)).thenReturn(order);
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.detail(ORDER_ID));
+        assertEquals("STORE_SCOPE_DENIED", exception.getErrorCode());
+        verifyNoInteractions(stocktakeItemMapper);
+    }
+
+    /**
+     * 发起渠道取会话来源，不在入参里：小程序会话才是门店申请，管理后台代登记不能把自己写成门店
+     */
+    @Test
+    void createShouldTakeTheChannelFromTheSession() {
+        WmsStocktakeServiceImpl service = newService();
+        when(storeMapper.selectOne(any())).thenReturn(store());
+        when(storeWarehouseSupport.ensureWarehouse(STORE_ID)).thenReturn(warehouse());
+        when(stocktakeOrderMapper.selectCount(any())).thenReturn(0L);
+        when(inventoryMapper.selectList(any())).thenReturn(List.of(inventory(22L, "5")));
+        when(productSupport.loadProducts(any())).thenReturn(Map.of(22L, product(22L, "4.00")));
+        when(productSupport.latestUnitPrice(WAREHOUSE_ID, 22L)).thenReturn(null);
+        when(stocktakeOrderMapper.insert(any(WmsStocktakeOrder.class))).thenReturn(1);
+
+        createAs(service, fullSaveVO(), Constants.SESSION_SOURCE_ADMIN);
+
+        ArgumentCaptor<WmsStocktakeOrder> orderCaptor = ArgumentCaptor.forClass(WmsStocktakeOrder.class);
+        verify(stocktakeOrderMapper).insert(orderCaptor.capture());
+        assertEquals(WmsSourceType.MANUAL, orderCaptor.getValue().getSourceType());
     }
 
     @Test
@@ -606,7 +645,7 @@ class WmsStocktakeServiceImplTest {
         lastOutbound.setLastOutboundTime(LocalDateTime.of(2026, 11, 1, 8, 30));
         when(inventoryLogMapper.selectLastOutboundByProducts(any(), any())).thenReturn(List.of(lastOutbound));
 
-        WmsStocktakeOrderDTO detail = service.detail(ORDER_ID, null);
+        WmsStocktakeOrderDTO detail = service.detail(ORDER_ID);
 
         assertEquals(LocalDateTime.of(2026, 11, 1, 8, 30),
                 detail.getItems().get(0).getLastOutboundTime());
@@ -617,7 +656,17 @@ class WmsStocktakeServiceImplTest {
                 inventoryMovementSupport);
         return new WmsStocktakeServiceImpl(stocktakeOrderMapper, stocktakeItemMapper, inventoryLogMapper,
                 storeMapper, storeWarehouseSupport, stocktakeSupport, storeNameSupport, productSupport,
-                notificationService, new SingleStoreSupport(new SingleStoreProperties()));
+                notificationService, new SingleStoreSupport(singleStore()));
+    }
+
+    /**
+     * 单店版运行期恒定这一家门店：开约束而不是打桩，才能连带跑通门店归一与越店拦截
+     */
+    private SingleStoreProperties singleStore() {
+        SingleStoreProperties properties = new SingleStoreProperties();
+        properties.setEnabled(true);
+        properties.setStoreId(STORE_ID);
+        return properties;
     }
 
     /** 审核入口依赖 Sa-Token 取审核人，管理端只有登录态才有实名 */
@@ -625,12 +674,12 @@ class WmsStocktakeServiceImplTest {
         SysUser user = new SysUser();
         user.setId(7L);
         user.setUsername("admin");
-        user.setRealName("总部管理员");
+        user.setRealName("后台管理员");
         SaSession session = mock(SaSession.class);
         when(session.get("user")).thenReturn(user);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::isLogin).thenReturn(true);
-            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(7L);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("u_7");
             stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
             service.audit(ORDER_ID, auditVO);
         }
@@ -642,11 +691,19 @@ class WmsStocktakeServiceImplTest {
         return auditVO;
     }
 
-    /** 门店发起盘点依赖 Sa-Token 取操作人，未登录时操作人留空 */
+    /** 门店发起盘点依赖 Sa-Token 取操作人与发起渠道，未登录时操作人留空 */
     private Long createWithLogin(WmsStocktakeServiceImpl service, WmsStocktakeSaveVO saveVO) {
+        return createAs(service, saveVO, Constants.SESSION_SOURCE_STORE);
+    }
+
+    /** 发起渠道只看会话来源，测试里换会话就等于换端 */
+    private Long createAs(WmsStocktakeServiceImpl service, WmsStocktakeSaveVO saveVO, String sessionSource) {
+        SaSession session = mock(SaSession.class);
+        when(session.get("source")).thenReturn(sessionSource);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::isLogin).thenReturn(false);
-            return service.create(saveVO, STORE_ID);
+            stpUtil.when(StpUtil::getTokenSession).thenReturn(session);
+            return service.create(saveVO);
         }
     }
 

@@ -1,6 +1,5 @@
 package com.supplychain.module.system.service.impl;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.supplychain.common.exception.BusinessException;
@@ -11,6 +10,7 @@ import com.supplychain.module.system.mapper.SysMenuMapper;
 import com.supplychain.module.system.mapper.SysRoleMenuMapper;
 import com.supplychain.module.system.service.PermissionService;
 import com.supplychain.module.system.service.SysMenuService;
+import com.supplychain.common.util.LoginUserUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -168,7 +168,7 @@ public class SysMenuServiceImpl implements SysMenuService {
     public List<SysMenu> getUserMenuTree() {
         log.info("[获取用户菜单树] 开始查询");
         
-        Long userId = StpUtil.getLoginIdAsLong();
+        Long userId = LoginUserUtil.getUserId();
         log.debug("[获取用户菜单树] 当前用户ID: {}", userId);
 
         // 与接口鉴权同一口径：角色被禁用或删除时不返回菜单
@@ -210,7 +210,7 @@ public class SysMenuServiceImpl implements SysMenuService {
      */
     @Override
     public List<String> getUserPermissions() {
-        Long userId = StpUtil.getLoginIdAsLong();
+        Long userId = LoginUserUtil.getUserId();
         List<String> permissions = permissionService.getPermissionCodes(userId);
         log.info("[获取用户权限列表] 查询完成，用户ID={}，权限数={}", userId, permissions.size());
         return permissions;

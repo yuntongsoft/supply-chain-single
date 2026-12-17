@@ -42,7 +42,7 @@
     <view class="bottom-space"></view>
 
     <!-- 新建要货：右下角浮动，不占列表空间 -->
-    <view v-if="hasPerm('purchaseRequest:view')" class="fab" hover-class="fab-hover" :hover-stay-time="60" @tap="switchToNewOrder">
+    <view v-if="hasPerm('purchaseRequest:create')" class="fab" hover-class="fab-hover" :hover-stay-time="60" @tap="switchToNewOrder">
       <ScIcon name="plus" :size="44" color="#ffffff" :stroke="2.5" />
     </view>
 

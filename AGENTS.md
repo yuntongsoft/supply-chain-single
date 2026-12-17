@@ -37,7 +37,7 @@ mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS gitee_supply_chain_single DEF
 mysql -u root -p gitee_supply_chain_single < supply-chain-backend/sql/supply_chain.sql
 ```
 
-`supply_chain.sql` 是初始化全集：建表 DDL 与种子都在里面，按文件内顺序自上而下执行，导入一次即建好完整库。每段都可重复执行，缺前置数据时输出 `MISSING`/`SKIP` 自检行而不是静默跳过。`sql/` 下另有 `2026-12-13-wms-batch-reconcile.sql` 只读对账工具，不参与初始化。
+`supply_chain.sql` 是初始化全集：建表 DDL 与种子都在里面，按文件内顺序自上而下执行，导入一次即建好完整库。每段都可重复执行，缺前置数据时输出 `MISSING`/`SKIP` 自检行而不是静默跳过。金额精度收敛这类已定稿的结构期次已并回这份基线，新库导完就是最终精度的列，不需要再补跑历史脚本。`sql/` 下另有 `2026-12-13-wms-batch-reconcile.sql` 只读对账工具，不参与初始化。
 
 后续结构或种子变更以新增 `YYYY-MM-DD-主题.sql` 迁移脚本交付，按文件名排序执行；已执行过的迁移脚本不再修改。新增表或列时先跑迁移再启动新版本后端，否则接口会因缺表缺列报错。
 
@@ -83,7 +83,7 @@ pnpm dev
 
 ```
 module/<模块>/
-├── controller/admin|store|supplier
+├── controller/admin|supplier
 ├── service/ 与 service/impl/
 ├── mapper/（XML 在 resources/mapper）
 ├── entity/
@@ -104,9 +104,11 @@ module/<模块>/
 ### 认证与权限
 
 - 使用 Sa-Token，登录后请求头为 `Authorization: Bearer <token>`；登录态与会话存 Redis，多实例共享，不要改回默认内存 DAO。
-- 路由前缀决定账号来源：`/api/admin/**`、`/api/store/**`、`/api/supplier/**`。管理后台与小程序共用 `sys_user`，但 Token 仍按前缀隔离：`/api/store/**` 的 Token 调不动 `/api/admin/**`，供应商 Token 与员工 Token 也不能互调。
-- 管理端 Controller 用 `@SaCheckPermission` 控制查看权限，多数标在类上；写操作在方法上补动作码，例如 `wmsInbound:cancel`。
-- 管理端写接口必须声明 `@SaCheckPermission`，`AdminEndpointPermissionScanTest` 会在构建时拦截遗漏（仅登录态自身操作和上传在白名单）。
+- 路由前缀只剩两组：`/api/admin/**` 落在 `sys_user`（管理后台与小程序同一账号），`/api/supplier/**` 落在 `supplier_account`；`EndpointSurfaceScanTest` 拦住门店端前缀回潮。loginId 统一带命名空间（`u_{id}` / `s_{id}`，分隔符不能是冒号——Sa-Token 默认拒绝含 `:` 的 loginId），两张表各自自增、同号是常态，裸数字会让 7 号供应商顶掉 7 号员工的会话或被当成同一个操作人。
+- 员工 Token 两端通用，能做什么只看权限码；供应商 Token 与员工 Token 不能互调，判定只看 loginId 前缀（`LoginIdUtil`），不看会话里的 `source`。登录入参的 `client`（`web`/`miniapp`）只做 Sa-Token device 与 `sys_log.source` 归因，不参与授权。
+- 取当前账号只走 `LoginUserUtil`：员工ID用 `getUserId`、供应商账号ID用 `getSupplierAccountId`、审计字段用 `getOperatorId`；不要直接 `StpUtil.getLoginIdAsLong()`，也不要按 `source` 分支判权限。`LoginIdNamespaceScanTest` 在构建期拦这两类越界。
+- 类级 `@SaCheckPermission` 只兜读接口（`wmsInbound:view`）；写接口必须在方法上另标动作码（`wmsInbound:cancel`、`wmsStocktake:audit`），拿查看码当动作码等于把审核开放给所有能看列表的人。
+- 权限链路有三条构建期门禁，缺一处就只在用户点进去时才暴露：`AdminEndpointPermissionScanTest` 拦漏标动作码的管理端写接口（仅登录态自身操作和上传在白名单），`PermissionCodeSeedScanTest` 拦「注解上有码但 `sys_menu` 没种子」和「整页门禁菜单没授超级管理员」，`CostFieldScanTest` 拦「响应带成本字段却既不走抹除、也不声明成本门禁码」。
 - 需要审计的写操作加 `@OperationLog(module, operationType, description)`，描述支持 `#{#id}` 形式的 SpEL。
 - 不要随意往 `SaTokenConfig` 的公开路径里加接口。
 
@@ -130,7 +132,7 @@ module/<模块>/
 - 退货与作废回到原出库批次：流水 `source_item_id` 指回原单据明细，`restored_qty` 记该行已恢复额度（`NULL` 为未核实的历史行、`0` 为有明细但尚未恢复），`wms_stock_restore_action.action_key` 与流水 `uk_restore_log_action` 保证同一恢复动作重放不二次回补；不能按商品随便挑个批次补回。
 - 临期口径：有效期当天仍算可售，只有 `daysToExpiry < 0` 才是已过期；库存徽标的窗口取仓库 `wms_warehouse.expiry_warn_days`（`0` 表示不预警），临期预警页另用页面选择的提前天数（默认 30，后端夹到 1~365），已过期批次不受窗口限制；两处都按「已过期 / 7 天内 / 预警期内」分桶，第 7 天算 7 天内。
 - 作废与冲销通过写反向流水完成，不删除历史流水。
-- 门店端 WMS 响应通过 `WmsStoreViewSupport` 抹掉成本、单价、毛利；销售门店端接口不下发成本与毛利，页面也不得展示这些字段。
+- 成本、进价与毛利只跟角色走，不跟接口前缀走：判定统一在 `CostVisibilityUtil`（权限码 `wmsCost:view`），库存域在 `WmsCostViewSupport`、销售域在 `SaleCostViewSupport` 于 DTO 组装出口抹除，采购域在 `PurchaseOrderConverter` 同一处出口抹除，同一份响应两端读到的一致；「库存成本」与「毛利分析」两张报表整页另由 `wmsCost:view`、`saleReport:view` 门禁，不做字段级抹除。读价与写价共用这把闸：预编辑采购单带单价提交要先过 `wmsCost:view`，否则角色读到的是抹空的价，原样回传等于把采购价改成 0。
 - 销售提交与成本快照在同一事务内完成；退货按累计可退量校验；销售与退货作废仅限业务时间为当日或次日。
 - 单据归期看业务日期（`sale_time`、`return_time`、`check_date`），没有业务日期的看事件时间；`create_time` 是录入日、`update_time` 会被任何改动刷新，两者都不作期间归集。提交与审核只补填业务日期，不得覆盖人已填的值，完整口径见 `docs/database-design.md` 的「时间与期间口径」。
 - `purchase_order.status` 的 `9`/`10`/`11`（待审核、已驳回、已作废）不进履约、库存、在途、风险与报表分母；读取面按这三值枚举排除（Java 用 `PurchaseOrderStatus.INACTIVE_VALUES`，XML 用 `NOT IN`），不要用「状态小于某值」的范围比较。
@@ -158,25 +160,28 @@ module/<模块>/
 - 接口统一写在 `src/api/index.ts`，`src/api/request.ts` 的 `baseURL` 是 `/api/admin`，响应拦截器会解包 `data` 字段。
 - 401 会清理登录态并回登录页，403 只提示无权限、不清 Token；不要在前端重复处理这两类状态。
 - 按钮权限用 `v-permission`；一次点击会连续调用多个接口的按钮用 `v-permission.all`，避免中途 403。
+- 成本与进价列用 `utils/useCostView.ts` 的 `canViewCost` 整列 `v-if`，不把后端抹空后的字段渲染成一列破折号；金额统一走 `utils/format.ts` 的 `formatMoney`，空值落破折号而不是 ¥0.00。
 - 页面按业务域分目录（如 `views/wms`、`views/sales`），与后端模块不必一一对应；提交前跑 `pnpm typecheck`。
 
 ## 小程序约定
 
-- 门店端页面在 `pages/store/**`，供应商端在 `pages/supplier/**`，两端不要互相引用页面。门店端即员工端，与管理后台共用 `sys_user`。
-- 请求封装在 `utils/request.js`，统一携带 Token，并区分 401（清登录态）与 403（只提示）。
+- 门店端页面在 `pages/store/**`，供应商端在 `pages/supplier/**`，两端不要互相引用页面。门店端即员工端，与管理后台共用 `sys_user` 和同一组 `/api/admin` 接口，不另开门店端接口面。
+- 请求封装在 `utils/request.js`，统一携带 Token，并区分 401（清登录态）与 403（提示并退回上一页）。切回前台这类后台补数据的请求传 `silent: true`，失败只 reject 不弹提示、不改页面栈。
+- 会话快照的唯一来源是 `utils/session.js`：登录用 `setUserInfo` 成对写内存与 storage，登出、401 与改密强制重登一律走 `clearSession`。不要在页面里单独 `removeStorageSync('token')`——权限快照就在 `userInfo.permissions` 里，只清 Token 会让下一个账号短暂读到上一个人的权限。
 - 业务接口按端拆在 `utils/store-api.js`、`utils/supplier-api.js`、`utils/store-receipt-api.js` 等文件。
-- 菜单入口与操作按钮按 `utils/perm.js` 的 `hasPerm` / `hasAnyPerm` 显隐，TabBar 用 `components/CustomTabBar.vue` 的 `perms` 声明所需动作码；权限键缺失时放行（历史登录态），有该键时缺码即隐藏。
+- 菜单入口与操作按钮只按 `utils/perm.js` 的 `hasPerm` 判单个权限码，TabBar 用 `components/CustomTabBar.vue` 的 `perm` 声明所需动作码；判「任一命中」会让入口显示与数据可见性分叉，缺码角色进页面后才收到 403。权限键缺失时放行（历史登录态），有该键时缺码即隐藏。
 - 状态映射与字典读取使用 `utils/status.js`、`utils/dict.js`，不要在页面里硬编码状态文案。
 - 图标统一走 `components/ScIcon.vue` + `utils/icons.js`（24×24 描边字形 + 按业务域分的语义色，SVG 现拼成 base64），不再新增 `static/icon` 位图引用：位图改尺寸就发糊，选中态要另画一张，圆角与投影还各自烘死在图里。一级入口用 `solid` 实色底配白色图形，行内次级才用淡底；同一组并列图标的 tone 必须属于同一套业务域配色。
-- 门店端不得展示成本、进价与毛利。
+- 成本、进价与毛利不在小程序里另判权限：后端已按 `wmsCost:view` 把这些字段抹成 `null`，页面按「值是否为 `null`」整项隐藏（判 `!value` 会连 0 一起藏掉），不要在前端再读一次权限码。
 
 ## 数据库迁移
 
 - 每次结构或种子变更新增一个 `YYYY-MM-DD-主题.sql`（主题用英文短横线连接），不要直接改 `supply_chain.sql` 来演进结构，也不要改已执行过的迁移脚本。
 - 脚本必须可重复执行：建表用 `CREATE TABLE IF NOT EXISTS`，加列前查 `information_schema`，种子用唯一键或 `WHERE NOT EXISTS` 去重。
 - 菜单按 `menu_code` 定位，禁止写死 `sys_menu` 主键。历史上写死 ID 曾覆盖 4 个按钮权限；`uk_menu_code` 还会吞掉重复编码。`sys_config` 的 `uk_config_key` 与 `sys_menu` 的 `uk_menu_code` 都不含 `deleted` 表达式，被逻辑删除的旧行仍占用键，幂等种子要先 `UPDATE` 复活再 `INSERT`。
+- 按钮动作码必须挂在带读码的页面菜单下：`PermissionServiceImpl.expandWithAncestors` 会沿 `parent_id` 上溯，把按钮连同它的父菜单、祖父菜单的 `permission` 一起算进角色权限，所以授了动作码就自动带上所在页面的读码。父菜单缺读码（孤儿按钮）才会出现「能点按钮却进不了页面」；`supply_chain.sql` 第 6.5 节按「按钮 ⇒ 父菜单读码」幂等回填，落库自检里统计孤儿按钮。
 - 脚本开头放依赖自检查询，缺前置数据时明确提示重新导入 `supply_chain.sql`，参考 `supply_chain.sql` 里「门店销售」段的依赖自检。
-- 不要插入绕过库存写入口的演示单据，否则会破坏「库存数量 = 流水累计」。
+- 不要插入绕过库存写入口的演示单据，否则会破坏「库存数量 = 流水累计」；演示段写的流水与它对应的库存改账必须共用同一个判定条件，否则重导到被改过的行上只落流水不动数量。凭证类单据（调拨生成的出库单）要连源单存在才建，单店没有调拨单时不能留下孤立单据。
 - 种子中的密码与联系方式保持哈希或脱敏值，不要回填真实账号和手机号。
 - 新增 `sys_config` 键必须同时交付读取方与「改值即变行为」的断言用例，否则就是死键；判定读取要覆盖「行缺失 / `status=1` / `config_value` 非 `'1'`」三态且都不抛异常，表读不到时同样判未启用。
 
@@ -221,7 +226,7 @@ pnpm build
 
 - 不要引入 `tenant_id` 或多租户改造。
 - 不要绕过 `InventoryMovementSupport` 直接改库存表，也不要绕过 `LedgerSupport` 写 `ledger_entry`。
-- 不要向门店端返回或展示成本、进价、毛利。
+- 不要绕过 `CostVisibilityUtil` 的权限判定，向没有 `wmsCost:view` 的角色返回成本、进价与毛利。
 - 不要写非幂等迁移、不要修改历史迁移脚本、不要写死菜单主键。
 - 不要提交密钥、真实个人信息或未脱敏种子数据。
 - 不要引入 Actuator、指标、APM、traceId、告警等运维监控组件；本项目是私有化低流量部署。

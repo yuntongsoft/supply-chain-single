@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 采购单详情 DTO（管理端）
+ * 采购单 DTO：管理后台与小程序共用同一份读出结构，
+ * 进价口径字段（totalAmount、明细 unitPrice/subtotal）在无 wmsCost:view 时不下发
  *
  * @author supply-chain
  * @since 2026-06-15
@@ -41,7 +42,7 @@ public class PurchaseOrderAdminDTO {
     @Schema(description = "供应商名称")
     private String supplierName;
 
-    @Schema(description = "总金额")
+    @Schema(description = "总金额（进价口径，无成本权限时为空）")
     private BigDecimal totalAmount;
 
     @Schema(description = "状态编码")
@@ -70,6 +71,30 @@ public class PurchaseOrderAdminDTO {
 
     @Schema(description = "审核意见")
     private String auditRemark;
+
+    @Schema(description = "商品摘要，取前三个商品名")
+    private String productSummary;
+
+    @Schema(description = "明细行数")
+    private Integer itemCount;
+
+    @Schema(description = "配送模式（0-直配 1-集采集配）")
+    private Integer deliveryMode;
+
+    @Schema(description = "配货完成时间，仅详情返回")
+    private LocalDateTime pickTime;
+
+    @Schema(description = "发货时间，仅详情返回")
+    private LocalDateTime shipTime;
+
+    @Schema(description = "收货时间，仅详情返回")
+    private LocalDateTime receiveTime;
+
+    @Schema(description = "物流单号，仅详情返回")
+    private String logisticsNo;
+
+    @Schema(description = "承运公司，仅详情返回")
+    private String logisticsCompany;
 
     @Schema(description = "商品明细列表")
     private List<PurchaseOrderItemAdminDTO> items;

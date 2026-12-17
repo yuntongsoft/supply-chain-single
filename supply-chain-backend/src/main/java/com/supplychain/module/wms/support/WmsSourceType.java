@@ -1,5 +1,7 @@
 package com.supplychain.module.wms.support;
 
+import com.supplychain.common.util.LoginUserUtil;
+
 /**
  * 仓储单据来源，写入 source_type 列
  * 门店发起的单据才向门店推送审核结果，也允许门店自行撤回
@@ -9,7 +11,7 @@ package com.supplychain.module.wms.support;
  */
 public final class WmsSourceType {
 
-    /** 总部代登记 */
+    /** 后台代登记 */
     public static final String MANUAL = "manual";
 
     /** 门店发起 */
@@ -19,5 +21,13 @@ public final class WmsSourceType {
     public static final String TRANSFER = "wms_transfer_order";
 
     private WmsSourceType() {
+    }
+
+    /**
+     * 发起渠道取会话来源而不是入参：两端共用同一个接口面之后，请求体里的渠道由调用方自说自话，
+     * 门店就能把自己写成后台代登记，绕开「采购退货只能由后台登记」这条限制
+     */
+    public static String channelFromSession() {
+        return LoginUserUtil.fromStoreApp() ? STORE_SUBMIT : MANUAL;
     }
 }

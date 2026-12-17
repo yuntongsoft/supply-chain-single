@@ -16,9 +16,6 @@ import java.time.LocalDate;
 @Schema(description = "盘点单查询参数")
 public class WmsStocktakeQueryVO {
 
-    @Schema(description = "门店ID，门店端由登录态覆盖，无需传入")
-    private Long storeId;
-
     @Schema(description = "盘点类型：0-全盘 1-抽盘，字典 wms_stocktake_type")
     private String stocktakeType;
 

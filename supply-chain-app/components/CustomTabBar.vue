@@ -26,7 +26,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import ScIcon from './ScIcon.vue'
-import { hasAnyPerm } from '../utils/perm.js'
+import { hasPerm } from '../utils/perm.js'
+import { userInfo } from '../utils/session.js'
 
 const currentPath = ref('')
 
@@ -55,20 +56,20 @@ const supplierTabs = [
 ]
 
 // 门店端：首页是跨业务面的工作台，要货/进度/收货是同一条链路的三个节点，单据各自独立不合并。
-// 单店版账号就是系统账号，按角色权限决定这几个业务 tab 是否出现
+// 单店版账号就是系统账号，每个 tab 按自己列表接口要求的那个权限码出现，缺码即隐藏
 const storeTabs = [
   { pagePath: '/pages/store/home/index', text: '首页', icon: 'home' },
-  { pagePath: '/pages/store/index/index', text: '要货', icon: 'clipboard-plus', perms: ['purchaseRequest:view', 'purchaseOrder:view'] },
-  { pagePath: '/pages/store/inquiry/index', text: '进度', icon: 'chart', perms: ['purchaseRequest:view', 'purchaseOrder:view'] },
-  { pagePath: '/pages/store/receipt/index', text: '收货', icon: 'receipt', perms: ['purchaseRequest:view', 'purchaseOrder:view', 'wmsInbound:view'] },
+  { pagePath: '/pages/store/index/index', text: '要货', icon: 'clipboard-plus', perm: 'purchaseRequest:view' },
+  { pagePath: '/pages/store/inquiry/index', text: '进度', icon: 'chart', perm: 'purchaseOrder:view' },
+  { pagePath: '/pages/store/receipt/index', text: '收货', icon: 'receipt', perm: 'purchaseOrder:view' },
   { pagePath: '/pages/store/mine/index', text: '我的', icon: 'user' }
 ]
 
 // 本端仅门店与供应商两种角色
 const tabList = computed(() => {
-  const role = uni.getStorageSync('userInfo')?.role
+  const role = userInfo.value.role
   if (role === 'store') {
-    return storeTabs.filter((tab) => !tab.perms || hasAnyPerm(tab.perms))
+    return storeTabs.filter((tab) => hasPerm(tab.perm))
   }
   return supplierTabs
 })

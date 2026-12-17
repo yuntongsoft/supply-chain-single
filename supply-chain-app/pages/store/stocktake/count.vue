@@ -369,7 +369,8 @@ function openPicker() {
 async function searchProducts() {
   pickerLoading.value = true
   try {
-    const params = {}
+    // 选品器不分页，一次取到后端上限 100 条，靠关键词收窄
+    const params = { pageSize: 100 }
     if (pickerKeyword.value) params.keyword = pickerKeyword.value.trim()
     const res = await getProductList(params)
     if (res.code === 200) {

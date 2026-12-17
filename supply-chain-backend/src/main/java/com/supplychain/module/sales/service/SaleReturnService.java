@@ -14,14 +14,18 @@ import com.supplychain.module.sales.vo.SaleReturnSaveVO;
  */
 public interface SaleReturnService {
 
+    /**
+     * 退货单分页
+     * 单店版恒定按配置门店过滤，不接受入参指定别店
+     */
     PageResult<SaleReturnDTO> pageReturns(PageParam param, SaleReturnQueryVO query);
 
-    SaleReturnDTO detail(Long id, Long storeId);
+    SaleReturnDTO detail(Long id);
 
-    Long create(SaleReturnSaveVO saveVO, Long storeId);
+    Long create(SaleReturnSaveVO saveVO);
 
     /**
      * 作废退货单：仅限当日或次日，退回的货重新出库
      */
-    void cancel(Long id, Long storeId);
+    void cancel(Long id);
 }

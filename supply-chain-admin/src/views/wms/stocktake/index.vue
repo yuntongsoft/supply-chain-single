@@ -69,7 +69,7 @@
         <el-table-column label="差异项数" width="96" align="right">
           <template #default="{ row }">{{ row.diffItems ?? 0 }}</template>
         </el-table-column>
-        <el-table-column label="差异金额(元)" min-width="120" align="right">
+        <el-table-column v-if="canViewCost" label="差异金额(元)" min-width="120" align="right">
           <template #default="{ row }">{{ formatMoney(row.diffAmount) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="100" align="center">
@@ -259,9 +259,9 @@
           {{ current.missedItems ?? 0 }}
         </el-descriptions-item>
         <el-descriptions-item label="差异项数">{{ current.diffItems ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="差异净额">{{ formatMoney(current.diffAmount) }}</el-descriptions-item>
-        <el-descriptions-item label="盘盈金额">{{ formatMoney(current.profitAmount) }}</el-descriptions-item>
-        <el-descriptions-item label="盘亏金额">{{ formatMoney(current.lossAmount) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="差异净额">{{ formatMoney(current.diffAmount) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="盘盈金额">{{ formatMoney(current.profitAmount) }}</el-descriptions-item>
+        <el-descriptions-item v-if="canViewCost" label="盘亏金额">{{ formatMoney(current.lossAmount) }}</el-descriptions-item>
         <el-descriptions-item label="生效时间">{{ formatDateTimeMinute(current.effectiveTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="登记时间">{{ formatDateTimeMinute(current.createTime) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="登记人">{{ current.operatorName || '-' }}</el-descriptions-item>
@@ -313,10 +313,10 @@
             <span v-else :class="diffClass(row.diffQty)">{{ signedQty(row.diffQty) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="单价(元)" width="96" align="right">
+        <el-table-column v-if="canViewCost" label="单价(元)" width="96" align="right">
           <template #default="{ row }">{{ formatUnitPrice(row.unitPrice) }}</template>
         </el-table-column>
-        <el-table-column label="差异金额(元)" width="120" align="right">
+        <el-table-column v-if="canViewCost" label="差异金额(元)" width="120" align="right">
           <template #default="{ row }">
             <span v-if="row.actualQty == null" class="text-muted">-</span>
             <span v-else :class="diffClass(row.diffAmount)">{{ signedMoney(row.diffAmount) }}</span>
@@ -362,6 +362,7 @@ import { formatDateTimeMinute } from '@/utils/date'
 import { formatMoney, formatQty, formatUnitPrice } from '@/utils/format'
 import { useDict } from '@/utils/dict'
 import { WMS_STOCKTAKE_STATUS_TAGS, getStatusTagType } from '@/utils/status'
+import { useCostView } from '@/utils/useCostView'
 
 interface StocktakeItem {
   id?: number
@@ -433,6 +434,7 @@ const CREATABLE_TYPES = [FULL_TYPE, SAMPLE_TYPE]
 
 const route = useRoute()
 const { getDictLabel, getDictItems, getBuiltinDictItems } = useDict()
+const { canViewCost } = useCostView()
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -644,7 +646,9 @@ const openAudit = (row: StocktakeOrder) => {
     id: row.id,
     stocktakeNo: row.stocktakeNo || '',
     storeName: row.storeName || '',
-    diffText: `${row.diffItems ?? 0} 项有差异，净额 ${formatMoney(row.diffAmount)}`,
+    diffText: canViewCost.value
+      ? `${row.diffItems ?? 0} 项有差异，净额 ${formatMoney(row.diffAmount)}`
+      : `${row.diffItems ?? 0} 项有差异`,
     pass: true,
     auditRemark: ''
   })

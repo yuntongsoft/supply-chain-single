@@ -8,6 +8,7 @@ import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.exception.BusinessException;
 import com.supplychain.common.util.LoginUserUtil;
+import com.supplychain.module.store.support.SingleStoreSupport;
 import com.supplychain.module.wms.dto.WmsInboundItemDTO;
 import com.supplychain.module.wms.dto.WmsInboundOrderDTO;
 import com.supplychain.module.wms.entity.WmsInboundItem;
@@ -15,6 +16,7 @@ import com.supplychain.module.wms.entity.WmsInboundOrder;
 import com.supplychain.module.wms.mapper.WmsInboundItemMapper;
 import com.supplychain.module.wms.mapper.WmsInboundOrderMapper;
 import com.supplychain.module.wms.service.WmsInboundService;
+import com.supplychain.module.wms.support.WmsCostViewSupport;
 import com.supplychain.module.wms.support.WmsInboundSupport;
 import com.supplychain.module.wms.support.WmsSourceType;
 import com.supplychain.module.wms.support.WmsStoreNameSupport;
@@ -46,12 +48,13 @@ public class WmsInboundServiceImpl implements WmsInboundService {
     private final WmsInboundItemMapper inboundItemMapper;
     private final WmsInboundSupport inboundSupport;
     private final WmsStoreNameSupport storeNameSupport;
+    private final SingleStoreSupport singleStoreSupport;
 
     @Override
     public PageResult<WmsInboundOrderDTO> pageInbound(PageParam param, WmsInboundQueryVO query) {
         Page<WmsInboundOrder> page = new Page<>(param.getPageNum(), param.getPageSize());
         LambdaQueryWrapper<WmsInboundOrder> wrapper = new LambdaQueryWrapper<WmsInboundOrder>()
-                .eq(query.getStoreId() != null, WmsInboundOrder::getStoreId, query.getStoreId())
+                .eq(WmsInboundOrder::getStoreId, singleStoreSupport.currentStoreId())
                 .eq(hasText(query.getInboundType()), WmsInboundOrder::getInboundType, query.getInboundType())
                 .eq(hasText(query.getStatus()), WmsInboundOrder::getStatus, query.getStatus())
                 // 调拨入库待收货时没有入库时间，时间筛选落到创建时间，否则在途单查不出来
@@ -75,14 +78,12 @@ public class WmsInboundServiceImpl implements WmsInboundService {
     }
 
     @Override
-    public WmsInboundOrderDTO detail(Long id, Long storeId) {
+    public WmsInboundOrderDTO detail(Long id) {
         WmsInboundOrder order = inboundOrderMapper.selectById(id);
         if (order == null) {
             throw new BusinessException("INBOUND_NOT_FOUND", "入库单不存在");
         }
-        if (storeId != null && !storeId.equals(order.getStoreId())) {
-            throw new BusinessException("FORBIDDEN", "无权查看该入库单");
-        }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         List<WmsInboundItem> items = inboundItemMapper.selectList(new LambdaQueryWrapper<WmsInboundItem>()
                 .eq(WmsInboundItem::getInboundId, id)
                 .orderByAsc(WmsInboundItem::getId));
@@ -97,6 +98,7 @@ public class WmsInboundServiceImpl implements WmsInboundService {
         if (order == null) {
             throw new BusinessException("INBOUND_NOT_FOUND", "入库单不存在");
         }
+        singleStoreSupport.requireStoreId(order.getStoreId());
         if (StatusEnum.WmsInboundStatus.CANCELLED.getValue().equals(order.getStatus())) {
             throw new BusinessException("INVALID_STATUS", "该入库单已作废，请刷新后查看");
         }
@@ -154,6 +156,7 @@ public class WmsInboundServiceImpl implements WmsInboundService {
         dto.setOperatorName(order.getOperatorName());
         dto.setRemark(order.getRemark());
         dto.setItems(items.stream().map(this::toItemDTO).collect(Collectors.toList()));
+        WmsCostViewSupport.maskInbound(dto);
         return dto;
     }
 

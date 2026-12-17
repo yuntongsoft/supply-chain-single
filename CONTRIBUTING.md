@@ -42,7 +42,7 @@ pnpm build
 - 请求入参用 `vo/XxxVO`，响应出参用 `dto/XxxDTO`，不要把 entity 直接返回给前端；
 - 统一返回 `Result<T>`，分页返回 `Result<PageResult<T>>`，分页入参用 `PageParam`；
 - 业务失败抛 `BusinessException`，不要在 Controller 里自己拼错误响应；
-- 管理端写接口必须声明 `@SaCheckPermission`，需要审计的写操作加 `@OperationLog`；
+- 管理端写接口用 `@SaCheckPermission` 在方法上声明自己的动作码（类上的查看码不算），并在迁移脚本里种下对应 `sys_menu` 记录，否则接口对所有角色都是 403；需要审计的写操作加 `@OperationLog`；
 - 所有库存变动必须走 `InventoryMovementSupport`，禁止直接更新 `wms_inventory`；
 - 往来台账 `ledger_entry` 只允许经 `LedgerSupport` 写入：Mapper 不出 finance 模块、行只增不改不删，作废写指回原行的反向行；
 - 金额、单价、数量统一用 `BigDecimal`，精度按 AGENTS.md 的字段约定；
@@ -54,7 +54,7 @@ pnpm build
 
 - 新增结构或种子数据时新建 `YYYY-MM-DD-主题.sql`，不要修改已执行过的脚本；
 - 脚本必须可重复执行：建表用 `CREATE TABLE IF NOT EXISTS`，加列前查 `information_schema`，种子用唯一键或 `WHERE NOT EXISTS` 去重；
-- 菜单按 `menu_code` 定位，禁止写死 `sys_menu` 主键；
+- 菜单按 `menu_code` 定位，禁止写死 `sys_menu` 主键；新增按钮动作码要连同所在页面的读码一起种下、一起授给同一角色；
 - 脚本头部写依赖自检，缺前置数据时明确提示先执行哪个脚本；
 - 后端代码与迁移脚本放在同一个 PR，并在描述中写明执行顺序。
 
@@ -62,15 +62,15 @@ pnpm build
 
 - 管理端接口统一写在 `src/api/index.ts`，按钮权限用 `v-permission`；一次点击会连续调用多个接口的按钮用 `v-permission.all`；
 - 新增页面除了 Vue 文件，还要在迁移脚本中插入菜单记录，否则路由不会注册；
-- 门店端不得展示成本、进价与毛利，销售相关接口也不应下发这些字段；
-- 小程序门店端页面在 `pages/store/**`，供应商端在 `pages/supplier/**`，两端不要互相引用；
+- 成本、进价与毛利只跟 `wmsCost:view` 走：后端在 DTO 组装出口抹字段，前端不渲染对应列，同一账号在管理后台和小程序读到的一致，不按客户端或前缀判断；
+- 小程序员工端页面在 `pages/store/**`、供应商端在 `pages/supplier/**`，两端不要互相引用；员工端与管理后台走同一组 `/api/admin` 接口，入口与按钮按 `utils/perm.js` 的单个权限码显隐；
 - 状态文案与字典读取走 `utils/status.js`、`utils/dict.js`，不要在页面里硬编码。
 
 ## 不要做
 
 - 不要引入 `tenant_id` 或多租户改造；
 - 不要绕过 `InventoryMovementSupport` 直接改库存表，也不要绕过 `LedgerSupport` 写 `ledger_entry`；
-- 不要向门店端返回或展示成本、进价、毛利；
+- 不要绕过 `CostVisibilityUtil` 向没有 `wmsCost:view` 的账号返回成本、进价、毛利；
 - 不要提交密钥、真实手机号、邮箱、明文密码或未脱敏的种子数据；
 - 不要修改历史迁移脚本，不要写死菜单主键；
 - 不要引入 Actuator、指标、APM、traceId、告警等运维监控组件；

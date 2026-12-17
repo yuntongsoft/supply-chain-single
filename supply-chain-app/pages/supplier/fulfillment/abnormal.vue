@@ -112,6 +112,7 @@ import { ref } from 'vue'
 import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import ScIcon from '../../../components/ScIcon.vue'
 import { getSupplierAbnormalList, getSupplierAbnormalStats } from '@/utils/supplier-api.js'
+import { abnormalBuckets } from '../../../utils/abnormal'
 import { getDictItems, getDictLabel } from '../../../utils/dict'
 
 const loading = ref(false)
@@ -171,10 +172,6 @@ function getDictLabelStr(categoryCode, value) {
   return getDictLabel(categoryCode, value, value)
 }
 
-/**
- * 加载异常列表
- * @param {boolean} isLoadMore - 是否为加载更多
- */
 async function loadData(isLoadMore = false) {
   if (isLoadMore) {
     if (loadingMore.value || !hasMore.value) return
@@ -188,18 +185,15 @@ async function loadData(isLoadMore = false) {
   const requestPage = isLoadMore ? pageNum.value + 1 : 1
 
   try {
-    // 构建请求参数，过滤掉 null 值
     const params = {
       pageNum: requestPage,
       pageSize: pageSize.value
     }
 
-    // 只有当 currentStatus 不为 null 时才添加该参数
     if (currentStatus.value !== null) {
-      params.abnormalStatus = currentStatus.value
+      params.statusBucket = currentStatus.value
     }
 
-    // 如果有搜索关键词（包括 orderNo），也添加
     if (keyword.value) {
       params.keyword = keyword.value
     }
@@ -258,11 +252,7 @@ async function loadStats() {
   try {
     const res = await getSupplierAbnormalStats()
     if (res.code === 200 && res.data) {
-      stats.value = {
-        pending: res.data.pending || 0,
-        processing: res.data.processing || 0,
-        resolved: res.data.resolved || 0
-      }
+      stats.value = abnormalBuckets(res.data)
     }
   } catch (error) {
     console.error('加载统计数据失败:', error)

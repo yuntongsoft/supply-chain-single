@@ -1,6 +1,8 @@
 package com.supplychain.module.dashboard.service.impl;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.supplychain.common.enums.StatusEnum;
+import com.supplychain.common.util.CostVisibilityUtil;
 import com.supplychain.module.dashboard.dto.DashboardCategoryItemDTO;
 import com.supplychain.module.dashboard.dto.DashboardDTO;
 import com.supplychain.module.dashboard.dto.DashboardPendingItemDTO;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -31,6 +34,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,6 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -129,7 +135,7 @@ class DashboardServiceImplTest {
         when(dashboardMapper.sumInventoryAmount()).thenReturn(new BigDecimal("12345.60"));
 
         Map<String, DashboardStatCardDTO> byType = index(
-                service.getStatistics(WINDOW_START, WINDOW_END).getCards());
+                withCost(true, () -> service.getStatistics(WINDOW_START, WINDOW_END).getCards()));
 
         assertEquals("/purchase-request?status=" + StatusEnum.AuditStatus.PENDING_AUDIT.getValue(),
                 byType.get("purchase_request").getRoute());
@@ -174,7 +180,7 @@ class DashboardServiceImplTest {
         when(saleMarginService.report(any())).thenReturn(margin);
 
         Map<String, DashboardStatCardDTO> byType = index(
-                service.getStatistics(WINDOW_START, WINDOW_END).getCards());
+                withCost(true, () -> service.getStatistics(WINDOW_START, WINDOW_END)).getCards());
 
         assertEquals(new BigDecimal("1000.00"), byType.get("sales_amount").getValue());
         assertEquals("percent", byType.get("gross_rate").getFormat());
@@ -182,6 +188,30 @@ class DashboardServiceImplTest {
         String route = "/sales/report?startTime=2026-12-01 00:00:00&endTime=2026-12-03 23:59:59";
         assertEquals(route, byType.get("net_sales").getRoute());
         assertEquals(route, byType.get("gross_rate").getRoute());
+    }
+
+    /**
+     * 没有 wmsCost:view 的角色连「库存金额是多少」都不该猜得到：卡片值是格式化好的字符串，
+     * 没有可抹除的字段，所以整卡不出、聚合也不跑，营收三张留在原位
+     */
+    @Test
+    void costCardsAreOmittedEntirelyWithoutTheCostPermission() {
+        SaleMarginReportDTO margin = new SaleMarginReportDTO();
+        margin.setSalesAmount(new BigDecimal("1000.00"));
+        margin.setNetSalesAmount(new BigDecimal("900.00"));
+        margin.setNetCostAmount(new BigDecimal("1200.00"));
+        margin.setGrossProfit(new BigDecimal("-300.00"));
+        margin.setGrossRate(new BigDecimal("-33.33"));
+        when(saleMarginService.report(any())).thenReturn(margin);
+
+        List<String> types = withCost(false, () -> service.getStatistics(WINDOW_START, WINDOW_END))
+                .getCards().stream().map(DashboardStatCardDTO::getType).toList();
+
+        assertTrue(types.containsAll(List.of("sales_amount", "refund_amount", "net_sales")), types.toString());
+        for (String hidden : List.of("stock_amount", "net_cost", "gross_profit", "gross_rate")) {
+            assertFalse(types.contains(hidden), hidden);
+        }
+        verify(dashboardMapper, never()).sumInventoryAmount();
     }
 
     /**
@@ -198,7 +228,7 @@ class DashboardServiceImplTest {
         margin.setGrossProfit(BigDecimal.ZERO);
         when(saleMarginService.report(any())).thenReturn(margin);
 
-        DashboardDTO dto = service.getStatistics(WINDOW_START, WINDOW_END);
+        DashboardDTO dto = withCost(true, () -> service.getStatistics(WINDOW_START, WINDOW_END));
         Map<String, DashboardStatCardDTO> byType = index(dto.getCards());
 
         assertFalse(dto.getDegradedModules().contains("margin"), dto.getDegradedModules().toString());
@@ -388,6 +418,14 @@ class DashboardServiceImplTest {
         assertFalse(dto.getDegradedModules().contains("category"));
         assertEquals(List.of("12-01", "12-02", "12-03"), dto.getTrendData().getDates());
         assertEquals(List.of(0, 0, 0), dto.getTrendData().getQuantities());
+    }
+
+    private <T> T withCost(boolean visible, Supplier<T> action) {
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::isLogin).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasPermission(CostVisibilityUtil.COST_PERMISSION)).thenReturn(visible);
+            return action.get();
+        }
     }
 
     private static Map<String, Object> backlogRow(String docType, long count) {

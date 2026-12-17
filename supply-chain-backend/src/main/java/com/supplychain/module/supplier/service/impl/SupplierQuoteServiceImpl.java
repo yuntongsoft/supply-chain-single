@@ -357,7 +357,7 @@ public class SupplierQuoteServiceImpl implements SupplierQuoteService {
 
     /**
      * 撤回后按供应商绑定的询价商品重建待报价明细。
-     * 询价单创建时即为每个供应商生成商品骨架行，撤回时一并删除会导致总部报价对比
+     * 询价单创建时即为每个供应商生成商品骨架行，撤回时一并删除会导致报价对比页
      * 无法展示商品与供应商列；这里恢复骨架行，仅保留商品与数量，不含价格。
      *
      * @param inquiryId  询价单 ID

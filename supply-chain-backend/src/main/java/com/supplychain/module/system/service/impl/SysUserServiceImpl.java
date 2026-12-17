@@ -4,11 +4,14 @@ import cn.dev33.satoken.stp.SaTokenInfo;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.supplychain.common.constant.Constants;
 import com.supplychain.common.exception.BusinessException;
 import com.supplychain.common.dto.PageParam;
 import com.supplychain.common.dto.PageResult;
 import com.supplychain.common.enums.StatusEnum;
 import com.supplychain.common.security.LoginAttemptGuard;
+import com.supplychain.common.util.LoginIdUtil;
+import com.supplychain.common.util.LoginUserUtil;
 import com.supplychain.common.util.PasswordUtil;
 import com.supplychain.module.system.dto.AdminLoginDTO;
 import com.supplychain.module.system.dto.AdminUserDTO;
@@ -168,7 +171,7 @@ public class SysUserServiceImpl implements SysUserService {
 
         // 禁用后立即失效已签发的会话，避免旧 Token 继续访问
         if (StatusEnum.CommontStatus.DISABLED.getValue().equals(status)) {
-            StpUtil.logout(id);
+            StpUtil.logout(LoginIdUtil.user(id));
         }
         
         log.info("[系统用户状态更新] 更新成功，用户ID: {}", id);
@@ -197,7 +200,7 @@ public class SysUserServiceImpl implements SysUserService {
         user.setPassword(encryptPassword(rawPassword));
         sysUserMapper.updateById(user);
 
-        StpUtil.logout(id);
+        StpUtil.logout(LoginIdUtil.user(id));
         
         log.info("[系统用户密码重置] 重置成功，用户ID: {}", id);
         return rawPassword;
@@ -225,22 +228,23 @@ public class SysUserServiceImpl implements SysUserService {
             throw new BusinessException("DELETE_FAILED", "删除失败");
         }
 
-        StpUtil.logout(id);
+        StpUtil.logout(LoginIdUtil.user(id));
         
         log.info("[系统用户删除] 删除成功，用户ID: {}", id);
     }
 
     /**
      * 管理后台登录：校验账号状态与密码，旧版 MD5 密码校验通过后自动升级为 BCrypt，
-     * 再用 Sa-Token 建立会话（source 标记为 admin）并返回 Token 与用户信息
+     * 再以 u_{id} 建立 Sa-Token 会话并返回 Token 与用户信息
      *
      * @param username 用户名
      * @param password 登录密码，明文
+     * @param client 登录客户端，web-管理后台、miniapp-小程序；只影响会话设备与 sys_log 归因，不决定权限
      * @return 登录结果，含 Token 与用户信息
      */
     @Override
-    public AdminLoginDTO login(String username, String password) {
-        log.info("[系统用户登录] 开始登录，用户名: {}", username);
+    public AdminLoginDTO login(String username, String password, String client) {
+        log.info("[系统用户登录] 开始登录，用户名: {}, 客户端: {}", username, client);
         loginAttemptGuard.checkAllowed("admin", username);
 
         SysUser user = findUserByUsername(username);
@@ -259,9 +263,11 @@ public class SysUserServiceImpl implements SysUserService {
         }
         
         // 登录并获取 Token
-        StpUtil.login(user.getId());
+        boolean miniapp = Constants.CLIENT_MINIAPP.equals(client);
+        StpUtil.login(LoginIdUtil.user(user.getId()), miniapp ? Constants.CLIENT_MINIAPP : Constants.CLIENT_WEB);
         StpUtil.getTokenSession().set("user", user);
-        StpUtil.getTokenSession().set("source", "admin");
+        StpUtil.getTokenSession().set("source",
+                miniapp ? Constants.SESSION_SOURCE_STORE : Constants.SESSION_SOURCE_ADMIN);
         SaTokenInfo tokenInfo = StpUtil.getTokenInfo();
         
         // 转换为 DTO
@@ -286,7 +292,7 @@ public class SysUserServiceImpl implements SysUserService {
     public AdminUserDTO getCurrentUserInfo() {
         log.info("[获取当前用户信息] 开始获取");
         
-        Long userId = StpUtil.getLoginIdAsLong();
+        Long userId = LoginUserUtil.getUserId();
         SysUser user = sysUserMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException("USER_NOT_LOGIN", "用户未登录");
@@ -325,7 +331,7 @@ public class SysUserServiceImpl implements SysUserService {
         sysUserMapper.updateById(updateUser);
 
         // 改密后原 Token 全部失效，强制使用新密码重新登录
-        StpUtil.logout(userId);
+        StpUtil.logout(LoginIdUtil.user(userId));
         
         log.info("[修改密码] 修改成功，用户ID: {}", userId);
     }

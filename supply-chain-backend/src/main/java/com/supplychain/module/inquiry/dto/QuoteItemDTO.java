@@ -85,7 +85,7 @@ public class QuoteItemDTO {
     private BigDecimal purchaseQuantity;
 
     /**
-     * 采购单价（中标后总部核定的采购单价）
+     * 采购单价（中标后后台核定的采购单价）
      */
     private BigDecimal purchasePrice;
 

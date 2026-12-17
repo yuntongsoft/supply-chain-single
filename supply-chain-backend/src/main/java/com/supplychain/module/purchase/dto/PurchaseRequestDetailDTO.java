@@ -3,12 +3,11 @@ package com.supplychain.module.purchase.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 要货单详情 DTO（门店端）
+ * 要货单详情 DTO，管理后台与小程序共用同一份读出结构
  *
  * @author supply-chain
  * @since 2026-06-12
@@ -22,9 +21,6 @@ public class PurchaseRequestDetailDTO {
 
     @Schema(description = "要货单号")
     private String requestNo;
-
-    @Schema(description = "门店ID")
-    private Long storeId;
 
     @Schema(description = "门店名称")
     private String storeName;
@@ -44,11 +40,8 @@ public class PurchaseRequestDetailDTO {
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 
-    @Schema(description = "供应商数量")
-    private Integer supplierCount;
-
-    @Schema(description = "预估价格")
-    private BigDecimal estimatedPrice;
+    @Schema(description = "最近一次驳回原因，非驳回单为空")
+    private String rejectReason;
 
     @Schema(description = "明细列表")
     private List<PurchaseRequestItemDTO> items;
