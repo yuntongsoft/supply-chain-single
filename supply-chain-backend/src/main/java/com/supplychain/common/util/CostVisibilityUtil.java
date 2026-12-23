@@ -6,7 +6,7 @@ import cn.dev33.satoken.stp.StpUtil;
  * 成本与进价的可见判定
  * 单店没有总部与门店的分级，能不能看成本只取决于角色的权限码，与请求来自管理后台还是小程序无关
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 public final class CostVisibilityUtil {

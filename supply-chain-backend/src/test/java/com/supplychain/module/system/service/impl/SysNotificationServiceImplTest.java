@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
  * 消息一切读写都以「收件人」为边界：角标与列表同一谓词、已读只动自己那条、偏好缺省算开启。
  * 角标一旦与列表脱钩，员工按数字点进去对不上条数，就再不会信首页的任何计数。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-08
  */
 @ExtendWith(MockitoExtension.class)

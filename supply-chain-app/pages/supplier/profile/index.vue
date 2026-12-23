@@ -48,7 +48,7 @@
       </view>
 
       <view class="logout" hover-class="logout-hover" :hover-stay-time="60" @tap="handleLogout">退出登录</view>
-      <text class="version">供应链协同采购平台 v1.0.0</text>
+      <text class="version">{{ brandName }} v{{ appVersion }}</text>
     </view>
 
     <!-- 自定义 TabBar -->
@@ -65,7 +65,10 @@ import { getSupplierInfo, getUnreadCount } from '../../../utils/supplier-api'
 import authApi from '../../../utils/auth.js'
 import { clearSession } from '../../../utils/session.js'
 import { applyStatusBar, getHeaderActionsStyle, getHeaderRowStyle, getStatusPadStyle } from '../../../utils/nav.js'
+import { BRAND_NAME, getAppVersion } from '../../../utils/app-info'
 
+const brandName = BRAND_NAME
+const appVersion = getAppVersion()
 // 头部顶端实际渲染色（插图 + head-tint 叠加后的结果），
 // 状态栏底色必须取这个值，直接取插图原色会重新出现一条浅色拼接带
 const HEAD_TOP_COLOR = '#bfe0e1'

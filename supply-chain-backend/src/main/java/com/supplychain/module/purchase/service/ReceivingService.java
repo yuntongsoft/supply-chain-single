@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 收货 Service 接口
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 public interface ReceivingService {

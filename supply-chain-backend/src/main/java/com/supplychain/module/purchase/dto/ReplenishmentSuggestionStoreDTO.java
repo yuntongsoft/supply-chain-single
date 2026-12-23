@@ -10,7 +10,7 @@ import java.time.LocalDate;
  * 门店端看到的补货建议行。说明文案由服务端按固定模板拼装，
  * 类里不定义自由文本的说明理由字段，避免带出进价、毛利这类门店端不能看的内容。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Data

@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 应付页曾出现的「能查看台账就能登记付款」正是这条缝。这里要求每个写方法自带本域的动作码，
  * 查看码一律不算动作码。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-05
  */
 class AdminEndpointPermissionScanTest {

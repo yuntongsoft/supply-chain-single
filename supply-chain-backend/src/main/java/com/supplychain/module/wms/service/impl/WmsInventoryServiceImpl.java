@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 /**
  * 库存查询 Service 实现
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-18
  */
 @Slf4j

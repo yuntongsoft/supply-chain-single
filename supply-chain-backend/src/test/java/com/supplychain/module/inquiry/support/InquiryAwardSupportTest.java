@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
  * 定标与取消中标的业务边界：命中之后要回算供应商履约指标；
  * 明细没命中或已生成采购单时必须拦在本层，不能留下半截状态。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-05
  */
 @ExtendWith(MockitoExtension.class)

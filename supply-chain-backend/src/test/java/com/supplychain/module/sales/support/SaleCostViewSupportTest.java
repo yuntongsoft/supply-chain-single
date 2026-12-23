@@ -19,7 +19,7 @@ import static org.mockito.Mockito.mockStatic;
 /**
  * 销售侧的成本抹除与库存侧共用 wmsCost:view：售价照发，成本单价与成本金额不出门
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class SaleCostViewSupportTest {

@@ -27,7 +27,7 @@ import static org.mockito.Mockito.mockStatic;
 /**
  * 采购单共用 DTO 的两条口径：进价按权限码下发、列表只取生效单据
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class PurchaseOrderConverterTest {

@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 /**
  * 采购单创建公共支撑：各建单链路共用的履约记录、报价状态与采购价同步能力
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-05
  */
 @Slf4j

@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
 /**
  * 按中标报价自动生成采购单
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-05
  */
 @Slf4j

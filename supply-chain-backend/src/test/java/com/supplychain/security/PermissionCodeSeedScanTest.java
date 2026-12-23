@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 代码看着有权限控制，库里却没有可授的按钮，问题只在用户点进去时才暴露。整页门禁的菜单还要确认
  * 超级管理员拿得到，否则新库导完第一次打开后台就看不到成本页与毛利报表。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class PermissionCodeSeedScanTest {

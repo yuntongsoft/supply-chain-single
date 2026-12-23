@@ -5,7 +5,7 @@ import com.supplychain.module.purchase.dto.ReplenishmentGenerateResultDTO;
 /**
  * 补货建议生成：按库存、在途与近期待办需求算出建议行，生成与忽略都落在这个模块。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 public interface ReplenishmentService {

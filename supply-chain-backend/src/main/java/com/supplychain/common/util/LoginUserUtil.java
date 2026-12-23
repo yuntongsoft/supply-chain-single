@@ -10,7 +10,7 @@ import com.supplychain.module.system.entity.SysUser;
  * 当前登录用户工具类
  * 封装 Sa-Token 常用操作，loginId 的命名空间解析也收在这里（见 {@link LoginIdUtil}）
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-05-13
  */
 public class LoginUserUtil {

@@ -29,7 +29,7 @@ import java.util.List;
  * 要货单 Controller：管理后台与小程序共用同一套读写，
  * 门店与后台看到的是同一份列表与详情，差别只在角色权限
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-07-01
  */
 @Slf4j

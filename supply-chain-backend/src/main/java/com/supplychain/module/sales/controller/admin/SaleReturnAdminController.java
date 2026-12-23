@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 销售退货 Controller
  * 管理后台与门店小程序共用：按原销售单登记退货、作废退货单
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-29
  */
 @Slf4j

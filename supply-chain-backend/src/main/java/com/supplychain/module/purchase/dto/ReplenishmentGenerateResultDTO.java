@@ -8,7 +8,7 @@ import java.time.LocalDate;
 /**
  * 一次补货建议生成的结果摘要。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Data

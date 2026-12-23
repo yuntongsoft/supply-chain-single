@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 销售导入认列要钉住的口径：常见中文表头按别名表在本地认列；
  * 提交只认首行逐字命中的原表头；缺列提示只列必需的几项。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 class SalesImportSupportTest {

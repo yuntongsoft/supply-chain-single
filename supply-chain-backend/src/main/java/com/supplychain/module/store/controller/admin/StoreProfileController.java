@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 单店资料 Controller
  * 单店版不再维护门店基数，只保留一条门店资料的读取与保存
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-14
  */
 @RestController

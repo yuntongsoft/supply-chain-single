@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 管理后台与门店小程序共用这一组接口：门店现场登记与全盘补录从两端都能提，
  * 发起渠道按会话来源落 source_type，差异审核只看 wmsStocktake:audit
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-21
  */
 @Slf4j

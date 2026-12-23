@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * 单店版启动自检
  * 门店基数在运行期不再由界面维护，启动时确认库里只有配置的那一家，否则直接拒绝启动
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-14
  */
 @Slf4j

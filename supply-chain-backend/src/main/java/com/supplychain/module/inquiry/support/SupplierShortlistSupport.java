@@ -36,7 +36,7 @@ import java.util.Set;
  * 询价供应商名单与报价截止日：主供/备选绑定定推荐位，截止日取同类目历史报价响应时长的 P90，
  * 样本不足退回询价有效期的默认天数，结论全部来自既有绑定关系与既有报价行。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Slf4j

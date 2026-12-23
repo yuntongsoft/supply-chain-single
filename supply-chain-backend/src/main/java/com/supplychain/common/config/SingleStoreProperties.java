@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
  * 单店版本进程参数
  * 单店发行版把门店档案收敛为一家，业务数据统一落到 store-id 指向的门店
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-14
  */
 @Data

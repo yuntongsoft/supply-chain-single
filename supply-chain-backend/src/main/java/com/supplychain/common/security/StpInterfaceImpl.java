@@ -15,7 +15,7 @@ import java.util.function.Supplier;
  * Sa-Token 权限数据源
  * 账号类型由 loginId 命名空间决定：u_ 是 sys_user，取其权限码；s_ 是供应商账号，不参与 sys_user 权限体系
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-05
  */
 @Component

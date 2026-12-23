@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * 确认收货请求 VO
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 @Data

@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 /**
  * 门店端补货建议的读取与状态流转：采纳与失效都在要货单事务内改建议行。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Slf4j

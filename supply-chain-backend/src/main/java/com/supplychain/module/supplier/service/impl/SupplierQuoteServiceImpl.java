@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 /**
  * 供应商报价 Service 实现
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-24
  */
 @Slf4j

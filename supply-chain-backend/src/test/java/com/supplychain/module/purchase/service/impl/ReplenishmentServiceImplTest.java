@@ -54,7 +54,7 @@ import static org.mockito.Mockito.when;
  * 生成任务的行为约束：同日覆盖不重复插行、不动已采纳/已忽略的行；
  * 冷却期跳过；调度锁被占用时整轮跳过。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @ExtendWith(MockitoExtension.class)

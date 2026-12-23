@@ -31,7 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
  * 销售单 Controller
  * 管理后台与门店小程序共用这一组接口：查看、登记（门店登记或后台补录）、导入外部销售数据、作废错单
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-29
  */
 @Slf4j

@@ -28,7 +28,7 @@ import java.util.List;
  * 收货管理 Controller：管理后台与小程序共用同一份收货接口面，
  * 能不能收货由角色权限码决定，不按访问端区分
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 @Slf4j

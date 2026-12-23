@@ -10,7 +10,7 @@ import java.util.List;
  * 待收货采购单 DTO：管理后台与小程序共用，只含收货现场要用的字段，
  * 进价口径（总金额、明细单价与小计）不在收货视图下发
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 @Data

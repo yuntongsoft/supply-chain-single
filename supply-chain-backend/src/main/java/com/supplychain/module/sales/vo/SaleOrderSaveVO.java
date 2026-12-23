@@ -11,7 +11,7 @@ import java.util.List;
  * 销售单登记入参
  * 管理后台与门店小程序共用，门店恒为配置的唯一门店、录入渠道取会话来源，都不接受入参指定
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-29
  */
 @Data

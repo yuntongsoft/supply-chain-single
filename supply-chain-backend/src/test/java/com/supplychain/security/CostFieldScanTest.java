@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 或整个接口挂成本权限码，由菜单决定谁能进这一页。第三条路不会报错，只会把成本摆在无权限的人面前，
  * 而库存与销售正是门店端天天看的页面。这里从 Controller 的返回类型反推成本字段，新增响应不走两条路就红。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class CostFieldScanTest {

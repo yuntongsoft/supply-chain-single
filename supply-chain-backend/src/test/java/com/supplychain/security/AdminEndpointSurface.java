@@ -16,7 +16,7 @@ import java.util.List;
  * 接口面守卫共用的 Controller 清单与映射解析。
  * 每条守卫各自扫一遍的话，「测试内造的假 Controller 要跳过」这类规则就会写成几份，漏改一份等于静默放宽门禁。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 final class AdminEndpointSurface {

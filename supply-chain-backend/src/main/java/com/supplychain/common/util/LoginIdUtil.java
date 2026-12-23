@@ -6,7 +6,7 @@ package com.supplychain.common.util;
  * 权限解析上互相命中，所以登录时统一写成 u_{id} / s_{id}，账号类型由凭证本身携带，
  * 不再依赖会话里的 source 标记
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 public final class LoginIdUtil {

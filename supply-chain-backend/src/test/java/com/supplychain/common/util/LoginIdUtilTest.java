@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * loginId 命名空间解析：同号的 sys_user 与 supplier_account 必须互不命中，
  * 解析不出类型时返回 null 由调用方拒绝，而不是退回裸数字
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class LoginIdUtilTest {

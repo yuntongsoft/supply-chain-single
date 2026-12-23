@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
  * <p>
  * 锁只护住「算与落库」，一次生成覆盖全部门店；冷却期内的门店商品直接跳过，且不动同日已采纳/已忽略的行。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Slf4j

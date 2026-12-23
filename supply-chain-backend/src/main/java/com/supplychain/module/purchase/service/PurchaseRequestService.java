@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * 要货单 Service 接口，管理后台与小程序共用同一套读写
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-17
  */
 public interface PurchaseRequestService {

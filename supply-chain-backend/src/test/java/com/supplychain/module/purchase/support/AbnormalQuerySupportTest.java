@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
 /**
  * 异常查询支撑单测：状态列表收口、统计口径与关联采购单缺失时的兜底
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 @ExtendWith(MockitoExtension.class)

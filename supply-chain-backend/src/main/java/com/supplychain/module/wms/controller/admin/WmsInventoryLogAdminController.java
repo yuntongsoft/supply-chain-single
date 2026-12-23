@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 库存流水 Controller
  * 管理后台与门店小程序共用这一组接口，成本与单价是否下发由 wmsCost:view 决定
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-18
  */
 @Slf4j

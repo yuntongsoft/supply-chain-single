@@ -16,7 +16,7 @@ import java.util.Set;
  * 销售导入的表头认列：按别名表在本地认列，认不出的必需列由缺列提示交回人工处理。
  * 认列结论回显给前端确认后，导入提交只按确认过的映射重放，保证「预览即落库」。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Slf4j

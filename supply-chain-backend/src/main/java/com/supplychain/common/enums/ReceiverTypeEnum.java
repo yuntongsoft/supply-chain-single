@@ -7,7 +7,7 @@ import lombok.Getter;
  * 消息接收者类型枚举
  * 接收者只有两套账号：0-门店员工（sys_user）、1-供应商账号（supplier_account）
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-05-12
  */
 @Getter

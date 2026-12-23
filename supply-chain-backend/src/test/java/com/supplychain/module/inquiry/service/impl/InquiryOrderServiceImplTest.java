@@ -16,7 +16,7 @@ import static org.mockito.Mockito.verify;
 /**
  * 关单只覆盖状态列：其余字段留空由 updateById 跳过，误把整行写回会覆盖期间被别处改过的数据。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-05
  */
 @ExtendWith(MockitoExtension.class)

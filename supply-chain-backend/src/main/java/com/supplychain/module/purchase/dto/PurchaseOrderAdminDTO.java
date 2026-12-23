@@ -14,7 +14,7 @@ import java.util.List;
  * 采购单 DTO：管理后台与小程序共用同一份读出结构，
  * 进价口径字段（totalAmount、明细 unitPrice/subtotal）在无 wmsCost:view 时不下发
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-15
  */
 @Data

@@ -7,7 +7,7 @@ import lombok.Data;
  *
  * <p>管理端按全量投递记录查看，收件人维度由自助接口固定，不作为查询条件开放。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-01
  */
 @Data

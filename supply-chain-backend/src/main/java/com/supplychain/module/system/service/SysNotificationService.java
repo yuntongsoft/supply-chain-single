@@ -14,7 +14,7 @@ import java.util.List;
  * 与供应商账号（supplier_account）两套，已读状态属于收件人本人，因此不提供「广播给某一类人」
  * 的单行写法——那样无法按人记已读，未读角标也就无从算起。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-02
  */
 public interface SysNotificationService {

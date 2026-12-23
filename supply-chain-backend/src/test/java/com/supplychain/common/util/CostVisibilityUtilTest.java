@@ -11,7 +11,7 @@ import static org.mockito.Mockito.mockStatic;
 /**
  * 成本可见性只认权限码：未登录、无权限与取不到 Sa-Token 上下文都按不可见处理
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class CostVisibilityUtilTest {

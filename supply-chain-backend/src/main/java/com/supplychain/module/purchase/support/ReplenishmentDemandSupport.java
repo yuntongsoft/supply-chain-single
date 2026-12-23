@@ -29,7 +29,7 @@ import java.util.Map;
  * 供货周期先取绑定值（主供优先，无主供取最慢），绑定给不出才回查历史发货-收货间隔的 P90。
  * 本类不访问数据库，结论完全由入参算出。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Component

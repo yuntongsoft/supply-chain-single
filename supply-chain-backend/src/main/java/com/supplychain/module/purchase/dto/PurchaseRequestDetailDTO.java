@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 要货单详情 DTO，管理后台与小程序共用同一份读出结构
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-12
  */
 @Data

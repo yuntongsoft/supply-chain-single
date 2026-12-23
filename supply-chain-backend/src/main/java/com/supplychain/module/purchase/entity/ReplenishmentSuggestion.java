@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * 补货建议实体，对应 replenishment_suggestion 表。
  * 采纳与忽略的状态只记在这张表。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-07
  */
 @Data

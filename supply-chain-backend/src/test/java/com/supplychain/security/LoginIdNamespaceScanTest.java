@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 而 sys_user 与 supplier_account 各自自增，同号是常态：裸数字让 7 号供应商顶到 7 号员工，
  * 会话里的 source 又能被登录入口随意写，拿它判权限就等于把授权交给客户端入参。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class LoginIdNamespaceScanTest {

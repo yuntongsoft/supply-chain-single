@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 管理后台与门店小程序共用这一组接口：发起渠道按会话来源落 source_type，
  * 门店报损、领用、其他出库从两端都能提，采购退货只认管理后台（web 会话）发起
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-19
  */
 @Slf4j

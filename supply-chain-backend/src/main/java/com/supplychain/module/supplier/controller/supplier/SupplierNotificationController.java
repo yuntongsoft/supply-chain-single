@@ -22,7 +22,7 @@ import java.util.Map;
  *
  * <p>与员工端 /api/admin/system/notification 的自助接口同构，只是收件人换成供应商账号。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-07-08
  */
 @Slf4j

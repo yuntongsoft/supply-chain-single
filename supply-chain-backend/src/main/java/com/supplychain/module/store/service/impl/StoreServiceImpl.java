@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 单店资料 Service 实现
  * 单店版门店档案固定一家，只读写配置门店的基本信息
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-15
  */
 @Slf4j

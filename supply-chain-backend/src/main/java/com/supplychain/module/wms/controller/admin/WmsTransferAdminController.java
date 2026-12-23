@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 单店版只有一家门店，调拨菜单与页面已下线，接口只用于查历史单据；
  * 新建会落在「调入与调出门店不能相同」上，留给存量数据修复时手工调用
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-11-23
  */
 @Slf4j

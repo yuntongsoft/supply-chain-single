@@ -26,7 +26,7 @@ import static org.mockito.Mockito.mockStatic;
  * 库存域的成本抹除：闸口是 wmsCost:view，不看请求来自管理端还是小程序
  * 每类单据都要同时验「无权限抹掉」与「有权限保留」，只验一边会让反向改动悄悄溜过
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 class WmsCostViewSupportTest {

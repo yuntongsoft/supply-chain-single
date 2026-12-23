@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
  * 单店版本的门店边界
  * 单店版所有请求都归到配置的唯一门店，避免请求体里夹带其他门店ID越权读写
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-14
  */
 @Component

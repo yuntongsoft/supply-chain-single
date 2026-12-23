@@ -13,7 +13,7 @@ import com.supplychain.module.wms.dto.WmsTransferOrderDTO;
  * 无 wmsCost:view 的角色只拿到数量，进价、成本单价与金额不进响应；单条与批量共用同一条判定
  * 调用点固定在 DTO 组装出口，管理端与小程序读同一份数据，不再有按接口前缀分叉的第二套口径
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-12-15
  */
 public final class WmsCostViewSupport {

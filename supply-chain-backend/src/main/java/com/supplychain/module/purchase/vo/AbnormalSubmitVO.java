@@ -7,7 +7,7 @@ import lombok.Data;
 /**
  * 异常提报 VO：门店提报与管理员标记共用同一份入参
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-18
  */
 @Data

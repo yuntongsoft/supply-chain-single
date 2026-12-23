@@ -28,7 +28,7 @@ import java.util.Map;
  * /my-list 及已读、偏好是收件人自助接口，只看得到发给自己的行，因此不挂功能权限码——
  * 小程序端的员工没有 system:message:view 也要能看自己的消息。
  *
- * @author supply-chain
+ * @author LiuShengDong
  * @since 2026-06-12
  */
 @Slf4j
